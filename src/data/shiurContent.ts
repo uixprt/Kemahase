@@ -1,7 +1,11 @@
+import heroStudyImg from '../assets/images/hero_study_scroll_1798663380166.jpg';
+import rainStoneImg from '../assets/images/motif_rain_stone_1798663380635.jpg';
+import waterPartingImg from '../assets/images/motif_water_parting_1798663381013.jpg';
+
 export const IMAGES = {
-  heroStudy: '/src/assets/images/hero_study_scroll_1798663380166.jpg',
-  rainStone: '/src/assets/images/motif_rain_stone_1798663380635.jpg',
-  waterParting: '/src/assets/images/motif_water_parting_1798663381013.jpg',
+  heroStudy: heroStudyImg,
+  rainStone: rainStoneImg,
+  waterParting: waterPartingImg,
 } as const;
 
 export interface ChapterItem {

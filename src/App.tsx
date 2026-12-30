@@ -21,7 +21,7 @@ import {
 import { BookmarkItem, StudyNote, StudyState } from './types';
 
 const STORAGE_KEY = 'shiur-shoresh-hageula-v1';
-const SHIUR_AUDIO_URL = '/api/shiur-audio';
+const SHIUR_AUDIO_URL = `${import.meta.env.BASE_URL}audio/shiur.mp3`;
 const SHIUR_AUDIO_LABEL = '389 שמות תשנ״ה — כמעשה ארץ מצרים אשר ישבתם בה';
 const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 
