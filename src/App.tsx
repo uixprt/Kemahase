@@ -9,7 +9,7 @@ import { HeroSection } from './components/HeroSection';
 import { PolaritiesSection } from './components/PolaritiesSection';
 import { ChaptersSection } from './components/ChaptersSection';
 import { SourcesSection } from './components/SourcesSection';
-import { TranscriptSection } from './components/TranscriptSection';
+import { TranscriptSection, TranscriptViewMode } from './components/TranscriptSection';
 import { NotebookDrawer } from './components/NotebookDrawer';
 import { AudioPlayerBar } from './components/AudioPlayerBar';
 import { CHAPTERS, SOURCES } from './data/shiurContent';
@@ -78,6 +78,7 @@ export default function App() {
   const [activeChapterId, setActiveChapterId] = useState<number>(1);
   const [notebookOpen, setNotebookOpen] = useState(false);
   const [targetTime, setTargetTime] = useState<string | null>(null);
+  const [transcriptViewMode, setTranscriptViewMode] = useState<TranscriptViewMode>('lines');
   const [draftNote, setDraftNote] = useState<{
     title: string;
     body: string;
@@ -317,6 +318,11 @@ export default function App() {
     [seekAndPlay]
   );
 
+  const handleOpenSlides = useCallback(() => {
+    setTranscriptViewMode('slides');
+    document.getElementById('transcript')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+
   const handleQuickNote = useCallback(
     (time: string, defaultTitle: string, excerpt?: string) => {
       setDraftNote({
@@ -354,6 +360,7 @@ export default function App() {
       <Header
         notebookCount={notebookCount}
         onOpenNotebook={() => setNotebookOpen(true)}
+        onOpenSlides={handleOpenSlides}
       />
 
       <main>
@@ -393,6 +400,11 @@ export default function App() {
           activeEntryId={activeEntryId}
           autoScroll={autoScroll}
           onPlayEntry={handlePlayEntry}
+          viewMode={transcriptViewMode}
+          onChangeViewMode={setTranscriptViewMode}
+          currentTime={currentTime}
+          onPlaySeconds={seekAndPlay}
+          onTogglePause={() => audioRefEl?.pause()}
         />
       </main>
 
@@ -426,7 +438,7 @@ export default function App() {
         onError={() => {
           setIsPlaying(false);
           setIsBuffering(false);
-          setAudioError('שגיאה בטעינת הזרם מ-Google Drive. נסה לרענן את העמוד.');
+          setAudioError('שגיאה בטעינת קובץ השמע. נסה לרענן את העמוד.');
         }}
       />
 

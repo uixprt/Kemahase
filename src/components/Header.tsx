@@ -4,6 +4,7 @@ import { useState } from 'react';
 interface HeaderProps {
   notebookCount: number;
   onOpenNotebook: () => void;
+  onOpenSlides: () => void;
 }
 
 const NAV_LINKS = [
@@ -11,9 +12,10 @@ const NAV_LINKS = [
   { href: '#polarities', label: 'שלושת היסודות' },
   { href: '#sources', label: 'מראה מקומות' },
   { href: '#transcript', label: 'התמליל המלא' },
+  { href: '#transcript-slides', label: 'מצגת השיעור' },
 ];
 
-export function Header({ notebookCount, onOpenNotebook }: HeaderProps) {
+export function Header({ notebookCount, onOpenNotebook, onOpenSlides }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -27,20 +29,31 @@ export function Header({ notebookCount, onOpenNotebook }: HeaderProps) {
           שורש הגאולה
         </a>
 
-        {/* Zone 2: 4 single-line text nav links */}
+        {/* Zone 2: 5 single-line text nav links */}
         <nav
           aria-label="ניווט ראשי"
-          className="hidden items-center gap-7 text-sm font-medium text-[#57534E] md:flex dark:text-[#B4B0A8]"
+          className="hidden items-center gap-6 text-sm font-medium text-[#57534E] md:flex dark:text-[#B4B0A8]"
         >
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="whitespace-nowrap shrink-0 border-b border-transparent py-1 transition-colors hover:border-[#1E3A8A] hover:text-[#1C1917] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E3A8A] dark:hover:border-[#93C5FD] dark:hover:text-[#F4F0E8]"
-            >
-              {link.label}
-            </a>
-          ))}
+          {NAV_LINKS.map((link) =>
+            link.href === '#transcript-slides' ? (
+              <button
+                key={link.href}
+                type="button"
+                onClick={onOpenSlides}
+                className="whitespace-nowrap shrink-0 cursor-pointer border-b border-transparent py-1 transition-colors hover:border-[#1E3A8A] hover:text-[#1C1917] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E3A8A] dark:hover:border-[#93C5FD] dark:hover:text-[#F4F0E8]"
+              >
+                {link.label}
+              </button>
+            ) : (
+              <a
+                key={link.href}
+                href={link.href}
+                className="whitespace-nowrap shrink-0 border-b border-transparent py-1 transition-colors hover:border-[#1E3A8A] hover:text-[#1C1917] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E3A8A] dark:hover:border-[#93C5FD] dark:hover:text-[#F4F0E8]"
+              >
+                {link.label}
+              </a>
+            )
+          )}
         </nav>
 
         {/* Zone 3: Single primary action button */}
@@ -71,16 +84,30 @@ export function Header({ notebookCount, onOpenNotebook }: HeaderProps) {
           className="border-t border-[#D9D2C4] bg-[#F8F6F1] px-6 py-4 md:hidden dark:border-[#2A2E37] dark:bg-[#111317]"
         >
           <div className="flex flex-col gap-1">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-[44px] items-center border-b border-[#E9E4D9] text-sm font-medium text-[#1C1917] last:border-b-0 dark:border-[#20242C] dark:text-[#F4F0E8]"
-              >
-                {link.label}
-              </a>
-            ))}
+            {NAV_LINKS.map((link) =>
+              link.href === '#transcript-slides' ? (
+                <button
+                  key={link.href}
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenSlides();
+                  }}
+                  className="flex min-h-[44px] w-full cursor-pointer items-center border-b border-[#E9E4D9] text-right text-sm font-medium text-[#1C1917] last:border-b-0 dark:border-[#20242C] dark:text-[#F4F0E8]"
+                >
+                  {link.label}
+                </button>
+              ) : (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-h-[44px] items-center border-b border-[#E9E4D9] text-sm font-medium text-[#1C1917] last:border-b-0 dark:border-[#20242C] dark:text-[#F4F0E8]"
+                >
+                  {link.label}
+                </a>
+              )
+            )}
           </div>
         </nav>
       )}

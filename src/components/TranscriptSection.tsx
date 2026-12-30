@@ -9,13 +9,18 @@ import {
   NotebookPen,
   Pause,
   Play,
+  Presentation,
   Search,
   Sun,
   X,
 } from 'lucide-react';
 import { TRANSCRIPT_ENTRIES, TranscriptEntry } from '../data/transcriptData';
 import { CHAPTERS } from '../data/shiurContent';
+import { SHIUR_SLIDES, findSlideForSeconds } from '../data/slidesData';
 import { BookmarkItem } from '../types';
+import { SlideDeckPanel } from './SlideDeckPanel';
+
+export type TranscriptViewMode = 'lines' | 'prose' | 'slides';
 
 interface TranscriptSectionProps {
   bookmarks: BookmarkItem[];
@@ -31,6 +36,11 @@ interface TranscriptSectionProps {
   activeEntryId: string | null;
   autoScroll: boolean;
   onPlayEntry: (entry: TranscriptEntry) => void;
+  viewMode: TranscriptViewMode;
+  onChangeViewMode: (mode: TranscriptViewMode) => void;
+  currentTime: number;
+  onPlaySeconds: (seconds: number) => void;
+  onTogglePause: () => void;
 }
 
 const FONT_SIZE_ORDER: ('sm' | 'base' | 'lg' | 'xl')[] = ['sm', 'base', 'lg', 'xl'];
@@ -74,10 +84,15 @@ export function TranscriptSection({
   activeEntryId,
   autoScroll,
   onPlayEntry,
+  viewMode,
+  onChangeViewMode,
+  currentTime,
+  onPlaySeconds,
+  onTogglePause,
 }: TranscriptSectionProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [chapterFilter, setChapterFilter] = useState<number | 'all'>('all');
-  const [viewMode, setViewMode] = useState<'lines' | 'prose'>('lines');
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const [flashedId, setFlashedId] = useState<string | null>(null);
@@ -91,6 +106,25 @@ export function TranscriptSection({
       return true;
     });
   }, [chapterFilter]);
+
+  // Map the first transcript entry of each slide so inline markers appear cleanly in lines view
+  const slideMarkerByEntryId = useMemo(() => {
+    const map = new Map<string, { slideIndex: number; number: string; title: string; time: string }>();
+    if (filteredEntries.length === 0) return map;
+    for (let i = 0; i < SHIUR_SLIDES.length; i++) {
+      const s = SHIUR_SLIDES[i];
+      const match = filteredEntries.find((entry) => entry.seconds >= s.seconds);
+      if (match && !map.has(match.id)) {
+        map.set(match.id, {
+          slideIndex: i,
+          number: s.number,
+          title: s.title,
+          time: s.time,
+        });
+      }
+    }
+    return map;
+  }, [filteredEntries]);
 
   const matchIds = useMemo(() => {
     const q = searchQuery.trim();
@@ -115,6 +149,14 @@ export function TranscriptSection({
       return;
     }
 
+    if (viewMode === 'slides') {
+      const targetSlide = findSlideForSeconds(found.seconds);
+      const idx = SHIUR_SLIDES.findIndex((s) => s.id === targetSlide.id);
+      if (idx >= 0) setActiveSlideIndex(idx);
+      onClearTargetTime();
+      return;
+    }
+
     const timer = window.setTimeout(() => {
       const el = rowRefs.current[found.id];
       if (el) {
@@ -126,16 +168,16 @@ export function TranscriptSection({
     }, 120);
 
     return () => window.clearTimeout(timer);
-  }, [targetTime, onClearTargetTime]);
+  }, [targetTime, onClearTargetTime, viewMode]);
 
   // Smoothly auto-scroll transcript to keep active playing line visible
   useEffect(() => {
-    if (!isPlaying || !autoScroll || !activeEntryId) return;
+    if (!isPlaying || !autoScroll || !activeEntryId || viewMode === 'slides') return;
     const el = rowRefs.current[activeEntryId];
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, [activeEntryId, autoScroll, isPlaying]);
+  }, [activeEntryId, autoScroll, isPlaying, viewMode]);
 
   const jumpToMatch = (direction: 'next' | 'prev') => {
     if (matchIds.length === 0) return;
@@ -196,7 +238,9 @@ export function TranscriptSection({
             <p className="mt-2 text-xs text-[#57534E] dark:text-[#A8A29E]">
               <span className="font-mono tabular-nums">{TRANSCRIPT_ENTRIES.length}</span> שורות מתועדות
               <span className="mx-2" aria-hidden="true">·</span>
-              <span>דובר יחיד: הגאון ר׳ משה שפירא זצ״ל</span>
+              <span className="font-mono tabular-nums">{SHIUR_SLIDES.length}</span> שקפים בלשון השיעור
+              <span className="mx-2" aria-hidden="true">·</span>
+              <span>הגאון ר׳ משה שפירא זצ״ל</span>
             </p>
           </div>
 
@@ -222,77 +266,85 @@ export function TranscriptSection({
         {/* Reading & Search Toolbar */}
         <div className="sticky top-16 z-30 -mx-6 border-b border-[#D9D2C4] bg-[#F8F6F1]/95 px-6 py-3 backdrop-blur-sm sm:mx-0 sm:px-0 dark:border-[#2A2E37] dark:bg-[#111317]/95">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Search input with hit stepper */}
-            <div className="flex flex-1 items-center gap-2 min-w-[220px]">
-              <div className="relative flex-1 max-w-sm">
-                <Search
-                  className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#78716C]"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="חיפוש מילה או ביטוי בתמליל..."
-                  aria-label="חיפוש בתמליל השיעור"
-                  className="h-10 w-full rounded-sm border border-[#D9D2C4] bg-white pr-9 pl-8 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8] dark:focus:border-[#60A5FA]"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="נקה חיפוש"
-                    className="absolute top-1/2 left-2 -translate-y-1/2 p-1 text-[#78716C] hover:text-[#1C1917] dark:hover:text-[#F4F0E8]"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
+            {/* Search input with hit stepper (shown in lines and prose modes) */}
+            {viewMode !== 'slides' ? (
+              <div className="flex flex-1 items-center gap-2 min-w-[220px]">
+                <div className="relative flex-1 max-w-sm">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#78716C]"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="חיפוש מילה או ביטוי בתמליל..."
+                    aria-label="חיפוש בתמליל השיעור"
+                    className="h-10 w-full rounded-sm border border-[#D9D2C4] bg-white pr-9 pl-8 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8] dark:focus:border-[#60A5FA]"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="נקה חיפוש"
+                      className="absolute top-1/2 left-2 -translate-y-1/2 p-1 text-[#78716C] hover:text-[#1C1917] dark:hover:text-[#F4F0E8]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {searchQuery.trim() && (
+                  <div className="flex items-center gap-1 text-xs text-[#57534E] dark:text-[#A8A29E]">
+                    <span className="font-mono tabular-nums whitespace-nowrap">
+                      {matchIds.length > 0 ? `${activeMatchIdx + 1}/${matchIds.length}` : '0'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => jumpToMatch('prev')}
+                      disabled={matchIds.length === 0}
+                      aria-label="תוצאה קודמת"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-[#D9D2C4] hover:border-[#1E3A8A] disabled:opacity-40 dark:border-[#2A2E37]"
+                    >
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => jumpToMatch('next')}
+                      disabled={matchIds.length === 0}
+                      aria-label="תוצאה הבאה"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-[#D9D2C4] hover:border-[#1E3A8A] disabled:opacity-40 dark:border-[#2A2E37]"
+                    >
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 )}
               </div>
-
-              {searchQuery.trim() && (
-                <div className="flex items-center gap-1 text-xs text-[#57534E] dark:text-[#A8A29E]">
-                  <span className="font-mono tabular-nums whitespace-nowrap">
-                    {matchIds.length > 0 ? `${activeMatchIdx + 1}/${matchIds.length}` : '0'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => jumpToMatch('prev')}
-                    disabled={matchIds.length === 0}
-                    aria-label="תוצאה קודמת"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-[#D9D2C4] hover:border-[#1E3A8A] disabled:opacity-40 dark:border-[#2A2E37]"
-                  >
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => jumpToMatch('next')}
-                    disabled={matchIds.length === 0}
-                    aria-label="תוצאה הבאה"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-[#D9D2C4] hover:border-[#1E3A8A] disabled:opacity-40 dark:border-[#2A2E37]"
-                  >
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
-            </div>
+            ) : (
+              <p className="text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
+                מצגת של 30 שקפים מלשון השיעור · מסונכרנת לשמע ולתמליל
+              </p>
+            )}
 
             {/* Chapter select, mode toggle, and font size */}
             <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={chapterFilter}
-                onChange={(e) =>
-                  setChapterFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))
-                }
-                aria-label="סינון לפי פרק"
-                className="h-10 rounded-sm border border-[#D9D2C4] bg-white px-3 text-xs font-medium text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
-              >
-                <option value="all">כל הפרקים</option>
-                {CHAPTERS.map((ch) => (
-                  <option key={ch.id} value={ch.id}>
-                    {ch.number}. {ch.title}
-                  </option>
-                ))}
-              </select>
+              {viewMode !== 'slides' && (
+                <select
+                  value={chapterFilter}
+                  onChange={(e) =>
+                    setChapterFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))
+                  }
+                  aria-label="סינון לפי פרק"
+                  className="h-10 rounded-sm border border-[#D9D2C4] bg-white px-3 text-xs font-medium text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
+                >
+                  <option value="all">כל הפרקים</option>
+                  {CHAPTERS.map((ch) => (
+                    <option key={ch.id} value={ch.id}>
+                      {ch.number}. {ch.title}
+                    </option>
+                  ))}
+                </select>
+              )}
 
               <div
                 role="group"
@@ -301,7 +353,7 @@ export function TranscriptSection({
               >
                 <button
                   type="button"
-                  onClick={() => setViewMode('lines')}
+                  onClick={() => onChangeViewMode('lines')}
                   className={`whitespace-nowrap rounded-sm px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     viewMode === 'lines'
                       ? 'bg-white text-[#1C1917] dark:bg-[#2A303C] dark:text-[#F4F0E8]'
@@ -312,7 +364,7 @@ export function TranscriptSection({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setViewMode('prose')}
+                  onClick={() => onChangeViewMode('prose')}
                   className={`whitespace-nowrap rounded-sm px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     viewMode === 'prose'
                       ? 'bg-white text-[#1C1917] dark:bg-[#2A303C] dark:text-[#F4F0E8]'
@@ -320,6 +372,18 @@ export function TranscriptSection({
                   }`}
                 >
                   רציף
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeViewMode('slides')}
+                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    viewMode === 'slides'
+                      ? 'bg-white text-[#1E3A8A] dark:bg-[#2A303C] dark:text-[#93C5FD]'
+                      : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#A8A29E]'
+                  }`}
+                >
+                  <Presentation className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>מצגת (30)</span>
                 </button>
               </div>
 
@@ -349,7 +413,22 @@ export function TranscriptSection({
         </div>
 
         {/* Transcript Body */}
-        {viewMode === 'lines' ? (
+        {viewMode === 'slides' ? (
+          <SlideDeckPanel
+            activeSlideIndex={activeSlideIndex}
+            onSelectSlideIndex={setActiveSlideIndex}
+            currentTime={currentTime}
+            isPlaying={isPlaying}
+            activeEntryId={activeEntryId}
+            bookmarks={bookmarks}
+            fontSize={fontSize}
+            onPlayEntry={onPlayEntry}
+            onPlaySeconds={onPlaySeconds}
+            onTogglePause={onTogglePause}
+            onToggleBookmark={onToggleBookmark}
+            onQuickNote={onQuickNote}
+          />
+        ) : viewMode === 'lines' ? (
           <div className="mt-4 divide-y divide-[#E9E4D9] dark:divide-[#1F232B]">
             {filteredEntries.map((entry, idx) => {
               const prevChapter = idx > 0 ? filteredEntries[idx - 1].chapterId : null;
@@ -357,6 +436,7 @@ export function TranscriptSection({
               const chapter = showChapterHeading
                 ? CHAPTERS.find((c) => c.id === entry.chapterId)
                 : null;
+              const slideMarker = slideMarkerByEntryId.get(entry.id) ?? null;
               const isBookmarked = bookmarkedIds.has(entry.id);
               const isFlashed = flashedId === entry.id;
               const isActiveLine = activeEntryId === entry.id;
@@ -374,6 +454,37 @@ export function TranscriptSection({
                       <h3 className="font-editorial mt-1 text-xl font-semibold text-[#1C1917] dark:text-[#F4F0E8]">
                         {chapter.title}
                       </h3>
+                    </div>
+                  )}
+
+                  {slideMarker && (
+                    <div className="flex items-center justify-between gap-3 border-t border-[#E5DFD3] bg-[#F4F0E8]/60 px-2 py-1.5 text-[11px] dark:border-[#242934] dark:bg-[#161921]">
+                      <div className="flex min-w-0 items-center gap-2 text-[#57534E] dark:text-[#A8A29E]">
+                        <Presentation
+                          className="h-3 w-3 shrink-0 text-[#1E3A8A] dark:text-[#93C5FD]"
+                          aria-hidden="true"
+                        />
+                        <span className="shrink-0 font-mono font-medium tabular-nums text-[#1E3A8A] dark:text-[#93C5FD]">
+                          שקף {slideMarker.number}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="truncate font-medium text-[#292524] dark:text-[#DCD7CD]">
+                          {slideMarker.title}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveSlideIndex(slideMarker.slideIndex);
+                          onChangeViewMode('slides');
+                          document
+                            .getElementById('transcript')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }}
+                        className="shrink-0 cursor-pointer whitespace-nowrap font-medium text-[#1E3A8A] transition-colors hover:underline dark:text-[#93C5FD]"
+                      >
+                        הצג שקף
+                      </button>
                     </div>
                   )}
 
@@ -528,11 +639,6 @@ export function TranscriptSection({
             })}
           </div>
         )}
-
-        <div className="mt-14 border-t border-[#D9D2C4] pt-6 text-xs leading-relaxed text-[#57534E] dark:border-[#2A2E37] dark:text-[#A8A29E]">
-          הערה מתוך ההקלטה: לאורך כל ההקלטה נשמע הדובר העיקרי בלבד, הגאון ר׳ משה שפירא
-          זצ״ל (לא נשמעו שאלות או דברים מפי משתתפי השיעור, פרט לשיעולים ורעשי רקע קלים).
-        </div>
       </div>
     </section>
   );
