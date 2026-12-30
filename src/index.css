@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-serif: "Frank Ruhl Libre", Georgia, "Times New Roman", serif;
+  --font-sans: "Heebo", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-paper: #f8f6f1;
+  --color-paper-soft: #f2efe8;
+  --color-limestone: #e9e4d9;
+  --color-hairline: #d9d2c4;
+  --color-ink: #1c1917;
+  --color-ink-muted: #57534e;
+  --color-lapis: #1e3a8a;
+  --color-lapis-deep: #172554;
+  --color-lapis-light: #3b5998;
+}
+
+:root {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle highlight for transcript search hits */
+mark.shiur-mark {
+  background-color: rgba(30, 58, 138, 0.14);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+.dark mark.shiur-mark {
+  background-color: rgba(147, 197, 253, 0.25);
+  color: #f8fafc;
+}
+
+/* Active pulse highlight when jumping to a timestamp */
+@keyframes rowFlash {
+  0% {
+    background-color: rgba(30, 58, 138, 0.16);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.flash-target {
+  animation: rowFlash 1.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark .flash-target {
+  animation: rowFlashDark 1.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes rowFlashDark {
+  0% {
+    background-color: rgba(96, 165, 250, 0.22);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
