@@ -70,6 +70,10 @@ export function SlideDeckPanel({
 
   const currentAudioSlide = useMemo(() => findSlideForSeconds(currentTime), [currentTime]);
   const isPlayingThisSlide = isPlaying && currentAudioSlide.id === slide.id;
+  const activeTranscriptEntry = useMemo(
+    () => (activeEntryId ? TRANSCRIPT_ENTRIES.find((e) => e.id === activeEntryId) ?? null : null),
+    [activeEntryId]
+  );
 
   // Auto-advance active slide while audio is playing and sync is enabled
   useEffect(() => {
@@ -279,6 +283,30 @@ export function SlideDeckPanel({
 
           {/* 16:9 Slide Canvas */}
           <SlideCanvas slide={slide} />
+
+          {/* Active Live Transcript Line (shown during playback between slide and slide rail) */}
+          {isPlaying && activeTranscriptEntry && (
+            <div
+              role="region"
+              aria-label="שורת התמליל המושמעת כעת"
+              aria-live="polite"
+              className="flex items-start gap-3 border border-[#D9D2C4] bg-[#FCFBF8] px-3.5 py-2.5 sm:items-center sm:px-4 dark:border-[#2A2E37] dark:bg-[#191D26]"
+            >
+              <button
+                type="button"
+                onClick={onTogglePause}
+                aria-label="השהה השמעה"
+                title="השהה השמעה"
+                className="mt-0.5 inline-flex shrink-0 cursor-pointer items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-[#1E3A8A] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] sm:mt-0 dark:text-[#93C5FD] dark:focus-visible:outline-[#93C5FD]"
+              >
+                <Pause className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span dir="ltr">{activeTranscriptEntry.time}</span>
+              </button>
+              <p className="min-w-0 flex-1 text-sm leading-relaxed text-[#1C1917] sm:text-[15px] dark:text-[#F4F0E8]">
+                {activeTranscriptEntry.text}
+              </p>
+            </div>
+          )}
 
           {/* Bottom Navigation Bar + 30-Slide Hairline Rail */}
           <div className="flex flex-col gap-3">
