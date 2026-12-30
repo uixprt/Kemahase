@@ -39,8 +39,17 @@ interface TranscriptSectionProps {
   viewMode: TranscriptViewMode;
   onChangeViewMode: (mode: TranscriptViewMode) => void;
   currentTime: number;
+  isBuffering: boolean;
+  duration: number;
+  playbackRate: number;
+  onTogglePlay: () => void;
+  onSeek: (seconds: number) => void;
+  onSkip: (deltaSeconds: number) => void;
+  onCycleSpeed: () => void;
   onPlaySeconds: (seconds: number) => void;
   onTogglePause: () => void;
+  slideLaunchRequest?: { mode: 'fullscreen' | 'overview'; id: number } | null;
+  onClearSlideLaunchRequest?: () => void;
 }
 
 const FONT_SIZE_ORDER: ('sm' | 'base' | 'lg' | 'xl')[] = ['sm', 'base', 'lg', 'xl'];
@@ -87,8 +96,17 @@ export function TranscriptSection({
   viewMode,
   onChangeViewMode,
   currentTime,
+  isBuffering,
+  duration,
+  playbackRate,
+  onTogglePlay,
+  onSeek,
+  onSkip,
+  onCycleSpeed,
   onPlaySeconds,
   onTogglePause,
+  slideLaunchRequest,
+  onClearSlideLaunchRequest,
 }: TranscriptSectionProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [chapterFilter, setChapterFilter] = useState<number | 'all'>('all');
@@ -418,15 +436,24 @@ export function TranscriptSection({
             activeSlideIndex={activeSlideIndex}
             onSelectSlideIndex={setActiveSlideIndex}
             currentTime={currentTime}
+            isBuffering={isBuffering}
+            duration={duration}
+            playbackRate={playbackRate}
             isPlaying={isPlaying}
             activeEntryId={activeEntryId}
             bookmarks={bookmarks}
             fontSize={fontSize}
             onPlayEntry={onPlayEntry}
             onPlaySeconds={onPlaySeconds}
+            onTogglePlay={onTogglePlay}
             onTogglePause={onTogglePause}
+            onSeek={onSeek}
+            onSkip={onSkip}
+            onCycleSpeed={onCycleSpeed}
             onToggleBookmark={onToggleBookmark}
             onQuickNote={onQuickNote}
+            slideLaunchRequest={slideLaunchRequest}
+            onClearSlideLaunchRequest={onClearSlideLaunchRequest}
           />
         ) : viewMode === 'lines' ? (
           <div className="mt-4 divide-y divide-[#E9E4D9] dark:divide-[#1F232B]">
@@ -475,7 +502,15 @@ export function TranscriptSection({
                       <button
                         type="button"
                         onClick={() => {
+                          const target = SHIUR_SLIDES[slideMarker.slideIndex];
                           setActiveSlideIndex(slideMarker.slideIndex);
+                          if (target) {
+                            if (isPlaying) {
+                              onPlaySeconds(target.seconds);
+                            } else {
+                              onSeek(target.seconds);
+                            }
+                          }
                           onChangeViewMode('slides');
                           document
                             .getElementById('transcript')

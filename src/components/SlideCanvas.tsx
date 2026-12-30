@@ -12,8 +12,8 @@ export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideC
 
   // Calibrated contrast scrims guaranteeing WCAG AA/AAA text contrast in both light and dark modes
   const scrimClass = bg.isBright
-    ? 'bg-gradient-to-b from-[#FCFBF8]/88 via-[#FAF8F2]/80 to-[#F7F3EA]/90 dark:from-[#0C0F15]/84 dark:via-[#0F131C]/78 dark:to-[#0A0D12]/88'
-    : 'bg-gradient-to-b from-[#FCFBF8]/90 via-[#FBF9F4]/83 to-[#F8F5EE]/92 dark:from-[#0B0E14]/78 dark:via-[#0F131C]/68 dark:to-[#0A0D12]/84';
+    ? 'bg-gradient-to-b from-[#FCFBF8]/88 via-[#FAF8F2]/80 to-[#F7F3EA]/90 dark:from-[#0B0E14]/82 dark:via-[#0F131C]/74 dark:to-[#0A0D12]/86'
+    : 'bg-gradient-to-b from-[#FCFBF8]/90 via-[#FBF9F4]/83 to-[#F8F5EE]/92 dark:from-[#0B0E14]/76 dark:via-[#0F131C]/66 dark:to-[#0A0D12]/82';
 
   const frameClass = compact
     ? 'aspect-[16/9] overflow-hidden p-3'
@@ -165,11 +165,11 @@ export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideC
                 {slide.title}
               </h3>
               {slide.points && !compact && (
-                <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-[#1E1B18] sm:mt-5 sm:space-y-3 sm:text-[15.5px] lg:text-[16.5px] dark:text-[#EFEBE2]">
+                <ul className="mt-5 space-y-3 text-sm leading-relaxed text-[#1E1B18] sm:mt-6 sm:space-y-3.5 sm:text-[15.5px] lg:text-[16.5px] dark:text-[#F1EDE4]">
                   {slide.points.map((pt, i) => (
                     <li
                       key={i}
-                      className="flex items-start gap-3 border-b border-[#C8BFAF]/60 pb-2.5 last:border-b-0 last:pb-0 dark:border-[#394152]/70"
+                      className="flex items-start gap-3 border-b border-[#C8BFAF]/55 pb-3 last:border-b-0 last:pb-0 dark:border-[#3D4658]/65"
                     >
                       <span className="mt-0.5 shrink-0 font-mono text-xs font-semibold tabular-nums text-[#163078] dark:text-[#BFDBFE]">
                         0{i + 1}
@@ -402,8 +402,13 @@ export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideC
           <span className={compact ? 'truncate' : 'font-medium'}>
             {slide.closing ?? 'כמעשה ארץ מצרים אשר ישבתם בה'}
           </span>
-          <span className="shrink-0 font-mono font-medium tabular-nums" dir="ltr">
-            {slide.time} – {slide.endTime}
+          <span
+            className="inline-flex shrink-0 items-center gap-1 font-mono font-medium tabular-nums [unicode-bidi:isolate]"
+            dir="ltr"
+          >
+            <span>{slide.time}</span>
+            <span aria-hidden="true">–</span>
+            <span>{slide.endTime}</span>
           </span>
         </div>
       </div>

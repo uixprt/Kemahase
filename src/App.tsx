@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
 import { PolaritiesSection } from './components/PolaritiesSection';
@@ -79,6 +79,10 @@ export default function App() {
   const [notebookOpen, setNotebookOpen] = useState(false);
   const [targetTime, setTargetTime] = useState<string | null>(null);
   const [transcriptViewMode, setTranscriptViewMode] = useState<TranscriptViewMode>('lines');
+  const [slideLaunchRequest, setSlideLaunchRequest] = useState<{
+    mode: 'fullscreen' | 'overview';
+    id: number;
+  } | null>(null);
   const [draftNote, setDraftNote] = useState<{
     title: string;
     body: string;
@@ -95,6 +99,7 @@ export default function App() {
   const [audioError, setAudioError] = useState<string | null>(null);
   const [audioRefEl, setAudioRefEl] = useState<HTMLAudioElement | null>(null);
   const [pendingSeek, setPendingSeek] = useState<number | null>(null);
+  const pendingSeekShouldPlayRef = useRef(true);
 
   // Persist study state to localStorage
   useEffect(() => {
@@ -128,7 +133,9 @@ export default function App() {
     if (audioRefEl.readyState >= 1) {
       audioRefEl.currentTime = pendingSeek;
       setCurrentTime(pendingSeek);
-      audioRefEl.play().catch(() => {});
+      if (pendingSeekShouldPlayRef.current) {
+        audioRefEl.play().catch(() => {});
+      }
       setPendingSeek(null);
     }
   }, [audioRefEl, pendingSeek, duration]);
@@ -247,6 +254,7 @@ export default function App() {
           setAudioError('לא ניתן להתחיל השמעה אוטומטית — לחץ על כפתור הניגון.');
         });
       } else {
+        pendingSeekShouldPlayRef.current = true;
         setPendingSeek(clamped);
         setIsBuffering(true);
         audioRefEl.load();
@@ -270,9 +278,16 @@ export default function App() {
   const handleSeek = useCallback(
     (seconds: number) => {
       if (!audioRefEl) return;
-      const clamped = Math.max(0, Math.min(duration || seconds, seconds));
-      audioRefEl.currentTime = clamped;
-      setCurrentTime(clamped);
+      const clamped = Math.max(0, Math.min(duration > 0 ? duration : seconds, seconds));
+      if (audioRefEl.readyState >= 1) {
+        audioRefEl.currentTime = clamped;
+        setCurrentTime(clamped);
+      } else {
+        pendingSeekShouldPlayRef.current = false;
+        setPendingSeek(clamped);
+        setCurrentTime(clamped);
+        audioRefEl.load();
+      }
     },
     [audioRefEl, duration]
   );
@@ -319,8 +334,24 @@ export default function App() {
   );
 
   const handleOpenSlides = useCallback(() => {
+    setSlideLaunchRequest(null);
     setTranscriptViewMode('slides');
     document.getElementById('transcript')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+
+  const handleOpenSlidesFullscreen = useCallback(() => {
+    setTranscriptViewMode('slides');
+    setSlideLaunchRequest({ mode: 'fullscreen', id: Date.now() });
+  }, []);
+
+  const handleOpenSlidesOverview = useCallback(() => {
+    setTranscriptViewMode('slides');
+    setSlideLaunchRequest({ mode: 'overview', id: Date.now() });
+    document.getElementById('transcript')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+
+  const handleClearSlideLaunchRequest = useCallback(() => {
+    setSlideLaunchRequest(null);
   }, []);
 
   const handleQuickNote = useCallback(
@@ -361,6 +392,8 @@ export default function App() {
         notebookCount={notebookCount}
         onOpenNotebook={() => setNotebookOpen(true)}
         onOpenSlides={handleOpenSlides}
+        onOpenSlidesFullscreen={handleOpenSlidesFullscreen}
+        onOpenSlidesOverview={handleOpenSlidesOverview}
       />
 
       <main>
@@ -371,6 +404,9 @@ export default function App() {
           onJumpToTranscript={() => {
             document.getElementById('transcript')?.scrollIntoView({ behavior: 'smooth' });
           }}
+          onOpenSlides={handleOpenSlides}
+          onOpenSlidesFullscreen={handleOpenSlidesFullscreen}
+          onOpenSlidesOverview={handleOpenSlidesOverview}
         />
 
         <PolaritiesSection onJumpToTime={handleJumpToTime} />
@@ -403,8 +439,17 @@ export default function App() {
           viewMode={transcriptViewMode}
           onChangeViewMode={setTranscriptViewMode}
           currentTime={currentTime}
+          isBuffering={isBuffering}
+          duration={duration}
+          playbackRate={playbackRate}
+          onTogglePlay={handleTogglePlay}
+          onSeek={handleSeek}
+          onSkip={handleSkip}
+          onCycleSpeed={handleCycleSpeed}
           onPlaySeconds={seekAndPlay}
           onTogglePause={() => audioRefEl?.pause()}
+          slideLaunchRequest={slideLaunchRequest}
+          onClearSlideLaunchRequest={handleClearSlideLaunchRequest}
         />
       </main>
 

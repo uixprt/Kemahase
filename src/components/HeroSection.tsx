@@ -1,5 +1,6 @@
-import { ArrowDownLeft } from 'lucide-react';
+import { ArrowDownLeft, LayoutGrid, Maximize2, Presentation } from 'lucide-react';
 import { IMAGES } from '../data/shiurContent';
+import { SHIUR_SLIDES } from '../data/slidesData';
 import { useState } from 'react';
 
 interface HeroSectionProps {
@@ -7,6 +8,9 @@ interface HeroSectionProps {
   totalChapters: number;
   totalSources: number;
   onJumpToTranscript: () => void;
+  onOpenSlides: () => void;
+  onOpenSlidesFullscreen: () => void;
+  onOpenSlidesOverview: () => void;
 }
 
 export function HeroSection({
@@ -14,6 +18,9 @@ export function HeroSection({
   totalChapters,
   totalSources,
   onJumpToTranscript,
+  onOpenSlides,
+  onOpenSlidesFullscreen,
+  onOpenSlidesOverview,
 }: HeroSectionProps) {
   const [imgError, setImgError] = useState(false);
 
@@ -46,18 +53,52 @@ export function HeroSection({
               </p>
             </div>
 
-            <div className="mt-9 flex flex-wrap items-center gap-4">
+            <div className="mt-9 flex flex-wrap items-center gap-3 sm:gap-4">
+              <div
+                role="group"
+                aria-label="פתיחת מצגת השיעור"
+                className="inline-flex min-h-[44px] items-stretch overflow-hidden rounded-sm bg-[#1E3A8A] text-white dark:bg-[#2B4EA2]"
+              >
+                <button
+                  type="button"
+                  onClick={onOpenSlides}
+                  className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap px-4 py-2.5 text-sm font-medium transition-colors hover:bg-[#172554] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:px-5 dark:hover:bg-[#3B5FBC]"
+                >
+                  <Presentation className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>פתח מצגת השיעור ({SHIUR_SLIDES.length} שקפים)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenSlidesOverview}
+                  aria-label="פתח תצוגת שקופיות מרובות"
+                  title="שקופיות מרובות"
+                  className="inline-flex w-10 cursor-pointer items-center justify-center border-r border-white/20 transition-colors hover:bg-[#172554] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:w-11 dark:hover:bg-[#3B5FBC]"
+                >
+                  <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenSlidesFullscreen}
+                  aria-label="פתח מצגת במסך מלא"
+                  title="מסך מלא"
+                  className="inline-flex w-10 cursor-pointer items-center justify-center border-r border-white/20 transition-colors hover:bg-[#172554] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:w-11 dark:hover:bg-[#3B5FBC]"
+                >
+                  <Maximize2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
               <a
                 href="#chapters"
-                className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-sm bg-[#1E3A8A] px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#172554] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] dark:bg-[#2B4EA2] dark:hover:bg-[#3B5FBC]"
+                className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-sm border border-[#1C1917]/25 px-5 py-2.5 text-sm font-medium text-[#1C1917] transition-colors hover:border-[#1E3A8A] hover:text-[#1E3A8A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] dark:border-[#EFEBE3]/25 dark:text-[#F4F0E8] dark:hover:border-[#93C5FD] dark:hover:text-[#93C5FD]"
               >
-                <span>התחל בקריאת מהלך השיעור</span>
+                <span>מהלך השיעור</span>
                 <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
               </a>
               <button
                 type="button"
                 onClick={onJumpToTranscript}
-                className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-sm border border-[#1C1917]/25 px-5 py-2.5 text-sm font-medium text-[#1C1917] transition-colors hover:border-[#1E3A8A] hover:text-[#1E3A8A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] dark:border-[#EFEBE3]/25 dark:text-[#F4F0E8] dark:hover:border-[#93C5FD] dark:hover:text-[#93C5FD]"
+                className="inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap px-2 py-2.5 text-sm font-medium text-[#57534E] underline decoration-[#C9C0B0] underline-offset-4 transition-colors hover:text-[#1E3A8A] hover:decoration-[#1E3A8A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] dark:text-[#CFCBC2] dark:decoration-[#41495A] dark:hover:text-[#93C5FD] dark:hover:decoration-[#93C5FD]"
               >
                 מעבר לתמליל המלא
               </button>
