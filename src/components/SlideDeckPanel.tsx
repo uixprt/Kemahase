@@ -250,7 +250,7 @@ export function SlideDeckPanel({
                   type="button"
                   onClick={() => setShowOverview((prev) => !prev)}
                   aria-expanded={showOverview}
-                  aria-label="תצוגת כל 30 השקפים"
+                  aria-label={`תצוגת כל ${SHIUR_SLIDES.length} השקפים`}
                   className={`inline-flex h-9 items-center gap-1.5 rounded-sm border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] sm:h-8 dark:focus-visible:outline-[#93C5FD] ${
                     showOverview
                       ? 'border-[#1E3A8A] bg-[#1E3A8A]/[0.08] text-[#1E3A8A] dark:border-[#60A5FA] dark:bg-[#60A5FA]/[0.14] dark:text-[#93C5FD]'
@@ -258,7 +258,7 @@ export function SlideDeckPanel({
                   }`}
                 >
                   <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">כל השקפים (30)</span>
+                  <span className="hidden sm:inline">כל השקפים ({SHIUR_SLIDES.length})</span>
                 </button>
               )}
 
@@ -282,7 +282,7 @@ export function SlideDeckPanel({
           </div>
 
           {/* 16:9 Slide Canvas */}
-          <SlideCanvas slide={slide} />
+          <SlideCanvas slide={slide} totalSlides={SHIUR_SLIDES.length} />
 
           {/* Active Live Transcript Line (shown during playback between slide and slide rail) */}
           {isPlaying && activeTranscriptEntry && (
@@ -308,12 +308,12 @@ export function SlideDeckPanel({
             </div>
           )}
 
-          {/* Bottom Navigation Bar + 30-Slide Hairline Rail */}
+          {/* Bottom Navigation Bar + Responsive Slide Hairline Rail */}
           <div className="flex flex-col gap-3">
             <div
               role="group"
-              aria-label="ניווט מהיר בין 30 השקפים"
-              className="grid grid-cols-[repeat(30,minmax(0,1fr))] gap-[2px] sm:gap-[3px]"
+              aria-label={`ניווט מהיר בין ${SHIUR_SLIDES.length} השקפים`}
+              className="grid grid-cols-[repeat(30,minmax(0,1fr))] gap-[2px] lg:grid-cols-[repeat(60,minmax(0,1fr))]"
             >
               {SHIUR_SLIDES.map((s, idx) => {
                 const isCurrent = idx === safeIndex;
@@ -369,12 +369,12 @@ export function SlideDeckPanel({
         </div>
       </div>
 
-      {/* 30-Slide Overview Grid */}
+      {/* Slide Overview Grid */}
       {showOverview && !activeFs && (
         <div className="mt-6 border border-[#D9D2C4] bg-[#FCFBF8] p-4 sm:p-6 dark:border-[#2A2E37] dark:bg-[#15181F]">
           <div className="mb-4 flex items-center justify-between border-b border-[#E5DFD3] pb-3 dark:border-[#262B35]">
             <h3 className="font-editorial text-lg font-semibold text-[#1C1917] dark:text-[#F4F0E8]">
-              כל שקפי השיעור (30)
+              כל שקפי השיעור ({SHIUR_SLIDES.length})
             </h3>
             <button
               type="button"
@@ -399,7 +399,7 @@ export function SlideDeckPanel({
                       : 'opacity-90 hover:opacity-100'
                   }`}
                 >
-                  <SlideCanvas slide={s} compact />
+                  <SlideCanvas slide={s} compact totalSlides={SHIUR_SLIDES.length} />
                   <div className="mt-1.5 flex items-baseline justify-between gap-2 px-0.5 text-[11px]">
                     <span className="truncate font-medium text-[#1C1917] group-hover:text-[#1E3A8A] dark:text-[#E7E3DC] dark:group-hover:text-[#93C5FD]">
                       {s.number}. {s.title}

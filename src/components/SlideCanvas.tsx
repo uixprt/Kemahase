@@ -4,9 +4,10 @@ import { getSlideBackground } from '../data/slideBackgrounds';
 interface SlideCanvasProps {
   slide: ShiurSlide;
   compact?: boolean;
+  totalSlides?: number;
 }
 
-export function SlideCanvas({ slide, compact = false }: SlideCanvasProps) {
+export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideCanvasProps) {
   const bg = getSlideBackground(slide.id);
 
   // Calibrated contrast scrims guaranteeing WCAG AA/AAA text contrast in both light and dark modes
@@ -23,7 +24,7 @@ export function SlideCanvas({ slide, compact = false }: SlideCanvasProps) {
 
   return (
     <article
-      aria-label={`שקף ${slide.number} מתוך 30: ${slide.title}`}
+      aria-label={`שקף ${slide.number} מתוך ${totalSlides}: ${slide.title}`}
       className={`relative flex w-full flex-col justify-between border border-[#C9C0B0] bg-gradient-to-br from-[#F3EFE6] to-[#E6DFD2] text-[#141210] dark:border-[#2E3442] dark:from-[#121620] dark:to-[#181E2B] dark:text-[#F6F2E9] ${frameClass}`}
     >
       {/* Full-bleed atmospheric background photograph */}
@@ -55,7 +56,7 @@ export function SlideCanvas({ slide, compact = false }: SlideCanvasProps) {
             {slide.kicker}
           </span>
           <span className="shrink-0 font-mono font-medium tabular-nums text-[#3F3A36] dark:text-[#D5D0C6]">
-            {slide.number} / 30
+            {slide.number} / {totalSlides}
           </span>
         </div>
 

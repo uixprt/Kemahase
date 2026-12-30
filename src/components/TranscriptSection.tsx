@@ -322,7 +322,7 @@ export function TranscriptSection({
               </div>
             ) : (
               <p className="text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
-                מצגת של 30 שקפים מלשון השיעור · מסונכרנת לשמע ולתמליל
+                מצגת של {SHIUR_SLIDES.length} שקפים מלשון השיעור · מסונכרנת לשמע ולתמליל
               </p>
             )}
 
@@ -383,7 +383,7 @@ export function TranscriptSection({
                   }`}
                 >
                   <Presentation className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>מצגת (30)</span>
+                  <span>מצגת ({SHIUR_SLIDES.length})</span>
                 </button>
               </div>
 
