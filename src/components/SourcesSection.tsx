@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpLeft, Search } from 'lucide-react';
-import { SOURCES, SourceItem } from '../data/shiurContent';
+import { SourceItem } from '../data/shiurContent';
 
 interface SourcesSectionProps {
+  sources: SourceItem[];
   onJumpToTime: (time: string) => void;
 }
 
@@ -15,13 +16,13 @@ const FILTER_OPTIONS: { value: CategoryFilter; label: string }[] = [
   { value: 'rishonim', label: 'ראשונים ואחרונים' },
 ];
 
-export function SourcesSection({ onJumpToTime }: SourcesSectionProps) {
+export function SourcesSection({ sources, onJumpToTime }: SourcesSectionProps) {
   const [filter, setFilter] = useState<CategoryFilter>('all');
   const [query, setQuery] = useState('');
 
   const filteredSources = useMemo(() => {
     const q = query.trim();
-    return SOURCES.filter((item) => {
+    return sources.filter((item) => {
       if (filter !== 'all' && item.category !== filter) return false;
       if (!q) return true;
       return (
@@ -30,7 +31,7 @@ export function SourcesSection({ onJumpToTime }: SourcesSectionProps) {
         item.context.includes(q)
       );
     });
-  }, [filter, query]);
+  }, [sources, filter, query]);
 
   return (
     <section
@@ -40,7 +41,7 @@ export function SourcesSection({ onJumpToTime }: SourcesSectionProps) {
       <div className="mx-auto max-w-7xl px-6 lg:px-10">
         <div className="flex flex-col justify-between gap-6 border-b border-[#D9D2C4] pb-8 lg:flex-row lg:items-end dark:border-[#2A2E37]">
           <div className="max-w-xl">
-            <p className="text-xs font-medium text-[#1E3A8A] dark:text-[#93C5FD]">
+            <p className="text-xs font-medium text-[var(--accent-text)]">
               אינדקס ציטוטים והפניות
             </p>
             <h2 className="font-editorial mt-2 text-3xl font-semibold text-[#1C1917] sm:text-4xl dark:text-[#F4F0E8]">
@@ -60,7 +61,7 @@ export function SourcesSection({ onJumpToTime }: SourcesSectionProps) {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="חיפוש מקור או פסוק..."
                 aria-label="חיפוש במראה המקומות"
-                className="h-10 w-full rounded-sm border border-[#D9D2C4] bg-[#F8F6F1] pr-9 pl-3 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none sm:w-56 dark:border-[#2A2E37] dark:bg-[#111317] dark:text-[#F4F0E8] dark:focus:border-[#60A5FA]"
+                className="h-10 w-full rounded-sm border border-[#D9D2C4] bg-[#F8F6F1] pr-9 pl-3 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[var(--accent-fill)] focus:outline-none sm:w-56 dark:border-[#2A2E37] dark:bg-[#111317] dark:text-[#F4F0E8]"
               />
             </div>
 
@@ -78,7 +79,7 @@ export function SourcesSection({ onJumpToTime }: SourcesSectionProps) {
                     onClick={() => setFilter(opt.value)}
                     className={`whitespace-nowrap shrink-0 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors ${
                       active
-                        ? 'bg-[#1E3A8A] text-white dark:bg-[#2B4EA2]'
+                        ? 'bg-[var(--accent-primary)] text-white'
                         : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#B4B0A8] dark:hover:text-[#F4F0E8]'
                     }`}
                   >
@@ -121,7 +122,7 @@ export function SourcesSection({ onJumpToTime }: SourcesSectionProps) {
                   <button
                     type="button"
                     onClick={() => onJumpToTime(src.time)}
-                    className="inline-flex items-center gap-1 whitespace-nowrap font-mono text-xs tabular-nums text-[#1E3A8A] underline-offset-4 hover:underline dark:text-[#93C5FD]"
+                    className="inline-flex items-center gap-1 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--accent-text)] underline-offset-4 hover:underline"
                   >
                     <span dir="ltr">{src.time}</span>
                     <ArrowUpLeft className="h-3.5 w-3.5" aria-hidden="true" />

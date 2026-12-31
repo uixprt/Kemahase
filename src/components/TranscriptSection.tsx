@@ -5,31 +5,27 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
-  Moon,
   NotebookPen,
   Pause,
   Play,
   Presentation,
   Search,
-  Sun,
   X,
 } from 'lucide-react';
-import { TRANSCRIPT_ENTRIES, TranscriptEntry } from '../data/transcriptData';
-import { CHAPTERS } from '../data/shiurContent';
-import { SHIUR_SLIDES, findSlideForSeconds } from '../data/slidesData';
-import { BookmarkItem } from '../types';
-import { SlideDeckPanel } from './SlideDeckPanel';
+import { TranscriptEntry } from '../data/transcriptData';
+import { BookmarkItem, ShiurDefinition } from '../types';
+import { SlideDeckPanel, findSlideIndexForSeconds } from './SlideDeckPanel';
 
 export type TranscriptViewMode = 'lines' | 'prose' | 'slides';
 
 interface TranscriptSectionProps {
+  shiur: ShiurDefinition;
+  hasAudio: boolean;
   bookmarks: BookmarkItem[];
   onToggleBookmark: (entry: TranscriptEntry) => void;
   onQuickNote: (time: string, defaultTitle: string, excerpt?: string) => void;
   fontSize: 'sm' | 'base' | 'lg' | 'xl';
   onChangeFontSize: (size: 'sm' | 'base' | 'lg' | 'xl') => void;
-  theme: 'light' | 'dark';
-  onToggleTheme: () => void;
   targetTime: string | null;
   onClearTargetTime: () => void;
   isPlaying: boolean;
@@ -84,13 +80,13 @@ function highlightMatch(text: string, query: string) {
 }
 
 export function TranscriptSection({
+  shiur,
+  hasAudio,
   bookmarks,
   onToggleBookmark,
   onQuickNote,
   fontSize,
   onChangeFontSize,
-  theme,
-  onToggleTheme,
   targetTime,
   onClearTargetTime,
   isPlaying,
@@ -116,6 +112,10 @@ export function TranscriptSection({
   slideLaunchRequest,
   onClearSlideLaunchRequest,
 }: TranscriptSectionProps) {
+  const entries = shiur.transcript;
+  const chapters = shiur.chapters;
+  const slides = shiur.slides;
+
   const [searchQuery, setSearchQuery] = useState('');
   const [chapterFilter, setChapterFilter] = useState<number | 'all'>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -123,21 +123,27 @@ export function TranscriptSection({
   const [flashedId, setFlashedId] = useState<string | null>(null);
   const rowRefs = useRef<Record<string, HTMLElement | null>>({});
 
+  useEffect(() => {
+    setChapterFilter('all');
+    setSearchQuery('');
+    setActiveMatchIdx(0);
+  }, [shiur.id]);
+
   const bookmarkedIds = useMemo(() => new Set(bookmarks.map((b) => b.id)), [bookmarks]);
 
   const filteredEntries = useMemo(() => {
-    return TRANSCRIPT_ENTRIES.filter((entry) => {
+    return entries.filter((entry) => {
       if (chapterFilter !== 'all' && entry.chapterId !== chapterFilter) return false;
       return true;
     });
-  }, [chapterFilter]);
+  }, [entries, chapterFilter]);
 
   // Map the first transcript entry of each slide so inline markers appear cleanly in lines view
   const slideMarkerByEntryId = useMemo(() => {
     const map = new Map<string, { slideIndex: number; number: string; title: string; time: string }>();
     if (filteredEntries.length === 0) return map;
-    for (let i = 0; i < SHIUR_SLIDES.length; i++) {
-      const s = SHIUR_SLIDES[i];
+    for (let i = 0; i < slides.length; i++) {
+      const s = slides[i];
       const match = filteredEntries.find((entry) => entry.seconds >= s.seconds);
       if (match && !map.has(match.id)) {
         map.set(match.id, {
@@ -149,7 +155,7 @@ export function TranscriptSection({
       }
     }
     return map;
-  }, [filteredEntries]);
+  }, [filteredEntries, slides]);
 
   const matchIds = useMemo(() => {
     const q = searchQuery.trim();
@@ -164,19 +170,17 @@ export function TranscriptSection({
   // Jump to requested timestamp from any section
   useEffect(() => {
     if (!targetTime) return;
-    // Reset chapter filter if needed so target is visible
     setChapterFilter('all');
     const found =
-      TRANSCRIPT_ENTRIES.find((e) => e.time === targetTime) ??
-      TRANSCRIPT_ENTRIES.find((e) => e.time.startsWith(targetTime.slice(0, 4)));
+      entries.find((e) => e.time === targetTime) ??
+      entries.find((e) => e.time.startsWith(targetTime.slice(0, 4)));
     if (!found) {
       onClearTargetTime();
       return;
     }
 
     if (viewMode === 'slides') {
-      const targetSlide = findSlideForSeconds(found.seconds);
-      const idx = SHIUR_SLIDES.findIndex((s) => s.id === targetSlide.id);
+      const idx = findSlideIndexForSeconds(slides, found.seconds);
       if (idx >= 0) onSelectSlideIndex(idx);
       onClearTargetTime();
       return;
@@ -193,16 +197,16 @@ export function TranscriptSection({
     }, 120);
 
     return () => window.clearTimeout(timer);
-  }, [targetTime, onClearTargetTime, viewMode, onSelectSlideIndex]);
+  }, [targetTime, entries, slides, onClearTargetTime, viewMode, onSelectSlideIndex]);
 
   // Smoothly auto-scroll transcript to keep active playing line visible
   useEffect(() => {
-    if (!isPlaying || !autoScroll || !activeEntryId || viewMode === 'slides') return;
+    if (!hasAudio || !isPlaying || !autoScroll || !activeEntryId || viewMode === 'slides') return;
     const el = rowRefs.current[activeEntryId];
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, [activeEntryId, autoScroll, isPlaying, viewMode]);
+  }, [hasAudio, activeEntryId, autoScroll, isPlaying, viewMode]);
 
   const jumpToMatch = (direction: 'next' | 'prev') => {
     if (matchIds.length === 0) return;
@@ -254,44 +258,25 @@ export function TranscriptSection({
       <div className="mx-auto max-w-5xl px-6 lg:px-10">
         <div className="flex flex-col justify-between gap-4 border-b border-[#D9D2C4] pb-6 sm:flex-row sm:items-end dark:border-[#2A2E37]">
           <div>
-            <p className="text-xs font-medium text-[#1E3A8A] dark:text-[#93C5FD]">
+            <p className="text-xs font-medium text-[var(--accent-text)]">
               התמליל המקורי המלא
             </p>
             <h2 className="font-editorial mt-2 text-3xl font-semibold text-[#1C1917] sm:text-4xl dark:text-[#F4F0E8]">
               תמליל השיעור עם חותמות זמן
             </h2>
             <p className="mt-2 text-xs text-[#57534E] dark:text-[#A8A29E]">
-              <span className="font-mono tabular-nums">{TRANSCRIPT_ENTRIES.length}</span> שורות מתועדות
+              <span className="font-mono tabular-nums">{entries.length}</span> שורות מתועדות
               <span className="mx-2" aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">{SHIUR_SLIDES.length}</span> שקפים בלשון השיעור
+              <span className="font-mono tabular-nums">{slides.length}</span> שקפים בלשון השיעור
               <span className="mx-2" aria-hidden="true">·</span>
               <span>הגאון ר׳ משה שפירא זצ״ל</span>
             </p>
           </div>
-
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="inline-flex h-10 shrink-0 items-center gap-2 self-start whitespace-nowrap rounded-sm border border-[#D9D2C4] px-3.5 text-xs font-medium text-[#44403C] transition-colors hover:border-[#1E3A8A] hover:text-[#1E3A8A] sm:self-auto dark:border-[#2A2E37] dark:text-[#CFCBC2] dark:hover:border-[#93C5FD] dark:hover:text-[#93C5FD]"
-          >
-            {theme === 'light' ? (
-              <>
-                <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>מצב קריאה כהה</span>
-              </>
-            ) : (
-              <>
-                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>מצב קריאה בהיר</span>
-              </>
-            )}
-          </button>
         </div>
 
         {/* Reading & Search Toolbar */}
         <div className="sticky top-16 z-30 -mx-6 border-b border-[#D9D2C4] bg-[#F8F6F1]/95 px-6 py-3 backdrop-blur-sm sm:mx-0 sm:px-0 dark:border-[#2A2E37] dark:bg-[#111317]/95">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Search input with hit stepper (shown in lines and prose modes) */}
             {viewMode !== 'slides' ? (
               <div className="flex flex-1 items-center gap-2 min-w-[220px]">
                 <div className="relative flex-1 max-w-sm">
@@ -305,7 +290,7 @@ export function TranscriptSection({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="חיפוש מילה או ביטוי בתמליל..."
                     aria-label="חיפוש בתמליל השיעור"
-                    className="h-10 w-full rounded-sm border border-[#D9D2C4] bg-white pr-9 pl-8 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8] dark:focus:border-[#60A5FA]"
+                    className="h-10 w-full rounded-sm border border-[#D9D2C4] bg-white pr-9 pl-8 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[var(--accent-fill)] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
                   />
                   {searchQuery && (
                     <button
@@ -329,7 +314,7 @@ export function TranscriptSection({
                       onClick={() => jumpToMatch('prev')}
                       disabled={matchIds.length === 0}
                       aria-label="תוצאה קודמת"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-[#D9D2C4] hover:border-[#1E3A8A] disabled:opacity-40 dark:border-[#2A2E37]"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-[#D9D2C4] hover:border-[var(--accent-fill)] disabled:opacity-40 dark:border-[#2A2E37]"
                     >
                       <ChevronUp className="h-3.5 w-3.5" />
                     </button>
@@ -338,7 +323,7 @@ export function TranscriptSection({
                       onClick={() => jumpToMatch('next')}
                       disabled={matchIds.length === 0}
                       aria-label="תוצאה הבאה"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-[#D9D2C4] hover:border-[#1E3A8A] disabled:opacity-40 dark:border-[#2A2E37]"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-[#D9D2C4] hover:border-[var(--accent-fill)] disabled:opacity-40 dark:border-[#2A2E37]"
                     >
                       <ChevronDown className="h-3.5 w-3.5" />
                     </button>
@@ -347,7 +332,7 @@ export function TranscriptSection({
               </div>
             ) : (
               <p className="text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
-                מצגת של {SHIUR_SLIDES.length} שקפים מלשון השיעור · מסונכרנת לשמע ולתמליל
+                מצגת של {slides.length} שקפים מלשון השיעור{hasAudio ? ' · מסונכרנת לשמע ולתמליל' : ''}
               </p>
             )}
 
@@ -360,10 +345,10 @@ export function TranscriptSection({
                     setChapterFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))
                   }
                   aria-label="סינון לפי פרק"
-                  className="h-10 rounded-sm border border-[#D9D2C4] bg-white px-3 text-xs font-medium text-[#1C1917] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
+                  className="h-10 rounded-sm border border-[#D9D2C4] bg-white px-3 text-xs font-medium text-[#1C1917] focus:border-[var(--accent-fill)] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
                 >
                   <option value="all">כל הפרקים</option>
-                  {CHAPTERS.map((ch) => (
+                  {chapters.map((ch) => (
                     <option key={ch.id} value={ch.id}>
                       {ch.number}. {ch.title}
                     </option>
@@ -403,12 +388,12 @@ export function TranscriptSection({
                   onClick={() => onChangeViewMode('slides')}
                   className={`inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     viewMode === 'slides'
-                      ? 'bg-white text-[#1E3A8A] dark:bg-[#2A303C] dark:text-[#93C5FD]'
+                      ? 'bg-white text-[var(--accent-text)] dark:bg-[#2A303C]'
                       : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#A8A29E]'
                   }`}
                 >
                   <Presentation className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>מצגת ({SHIUR_SLIDES.length})</span>
+                  <span>מצגת ({slides.length})</span>
                 </button>
               </div>
 
@@ -418,7 +403,7 @@ export function TranscriptSection({
                   onClick={() => adjustFontSize(-1)}
                   disabled={fontSize === 'sm'}
                   aria-label="הקטן גופן"
-                  className="h-full px-2.5 text-xs font-medium text-[#44403C] hover:text-[#1E3A8A] disabled:opacity-35 dark:text-[#CFCBC2]"
+                  className="h-full px-2.5 text-xs font-medium text-[#44403C] hover:text-[var(--accent-text)] disabled:opacity-35 dark:text-[#CFCBC2]"
                 >
                   א-
                 </button>
@@ -428,7 +413,7 @@ export function TranscriptSection({
                   onClick={() => adjustFontSize(1)}
                   disabled={fontSize === 'xl'}
                   aria-label="הגדל גופן"
-                  className="h-full px-2.5 text-sm font-medium text-[#44403C] hover:text-[#1E3A8A] disabled:opacity-35 dark:text-[#CFCBC2]"
+                  className="h-full px-2.5 text-sm font-medium text-[#44403C] hover:text-[var(--accent-text)] disabled:opacity-35 dark:text-[#CFCBC2]"
                 >
                   א+
                 </button>
@@ -440,6 +425,8 @@ export function TranscriptSection({
         {/* Transcript Body */}
         {viewMode === 'slides' ? (
           <SlideDeckPanel
+            shiur={shiur}
+            hasAudio={hasAudio}
             activeSlideIndex={activeSlideIndex}
             onSelectSlideIndex={onSelectSlideIndex}
             syncWithAudio={syncWithAudio}
@@ -470,18 +457,18 @@ export function TranscriptSection({
               const prevChapter = idx > 0 ? filteredEntries[idx - 1].chapterId : null;
               const showChapterHeading = entry.chapterId !== prevChapter;
               const chapter = showChapterHeading
-                ? CHAPTERS.find((c) => c.id === entry.chapterId)
+                ? chapters.find((c) => c.id === entry.chapterId)
                 : null;
               const slideMarker = slideMarkerByEntryId.get(entry.id) ?? null;
               const isBookmarked = bookmarkedIds.has(entry.id);
               const isFlashed = flashedId === entry.id;
-              const isActiveLine = activeEntryId === entry.id;
+              const isActiveLine = hasAudio && activeEntryId === entry.id;
 
               return (
                 <div key={entry.id}>
                   {chapter && (
                     <div className="mt-10 mb-2 border-b border-[#1C1917]/20 pb-2 pt-4 first:mt-4 dark:border-[#EFEBE3]/20">
-                      <p className="text-xs font-medium text-[#1E3A8A] dark:text-[#93C5FD]">
+                      <p className="text-xs font-medium text-[var(--accent-text)]">
                         פרק {chapter.number} ·{' '}
                         <span className="font-mono tabular-nums" dir="ltr">
                           {chapter.timeRange}
@@ -497,10 +484,10 @@ export function TranscriptSection({
                     <div className="flex items-center justify-between gap-3 border-t border-[#E5DFD3] bg-[#F4F0E8]/60 px-2 py-1.5 text-[11px] dark:border-[#242934] dark:bg-[#161921]">
                       <div className="flex min-w-0 items-center gap-2 text-[#57534E] dark:text-[#A8A29E]">
                         <Presentation
-                          className="h-3 w-3 shrink-0 text-[#1E3A8A] dark:text-[#93C5FD]"
+                          className="h-3 w-3 shrink-0 text-[var(--accent-text)]"
                           aria-hidden="true"
                         />
-                        <span className="shrink-0 font-mono font-medium tabular-nums text-[#1E3A8A] dark:text-[#93C5FD]">
+                        <span className="shrink-0 font-mono font-medium tabular-nums text-[var(--accent-text)]">
                           שקף {slideMarker.number}
                         </span>
                         <span aria-hidden="true">·</span>
@@ -511,9 +498,9 @@ export function TranscriptSection({
                       <button
                         type="button"
                         onClick={() => {
-                          const target = SHIUR_SLIDES[slideMarker.slideIndex];
+                          const target = slides[slideMarker.slideIndex];
                           onSelectSlideIndex(slideMarker.slideIndex);
-                          if (target) {
+                          if (hasAudio && target) {
                             if (isPlaying) {
                               onPlaySeconds(target.seconds);
                             } else {
@@ -525,7 +512,7 @@ export function TranscriptSection({
                             .getElementById('transcript')
                             ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         }}
-                        className="shrink-0 cursor-pointer whitespace-nowrap font-medium text-[#1E3A8A] transition-colors hover:underline dark:text-[#93C5FD]"
+                        className="shrink-0 cursor-pointer whitespace-nowrap font-medium text-[var(--accent-text)] transition-colors hover:underline"
                       >
                         הצג שקף
                       </button>
@@ -538,40 +525,46 @@ export function TranscriptSection({
                     }}
                     className={`group flex items-start gap-4 px-2 py-2.5 transition-colors ${
                       isActiveLine
-                        ? 'bg-[#1E3A8A]/[0.08] dark:bg-[#60A5FA]/[0.12]'
+                        ? 'bg-[var(--accent-soft)]'
                         : 'hover:bg-[#EFECE4]/70 dark:hover:bg-[#191D24]'
                     } ${isFlashed ? 'flash-target' : ''}`}
                   >
                     <button
                       type="button"
-                      onClick={() => onPlayEntry(entry)}
+                      onClick={() => hasAudio && onPlayEntry(entry)}
+                      disabled={!hasAudio}
                       aria-label={`נגן מדקה ${entry.time}`}
-                      title={`נגן מדקה ${entry.time}`}
-                      className={`mt-1 inline-flex w-[68px] shrink-0 cursor-pointer items-center gap-1.5 rounded-sm py-0.5 font-mono text-xs tabular-nums transition-colors ${
+                      title={hasAudio ? `נגן מדקה ${entry.time}` : entry.time}
+                      className={`mt-1 inline-flex w-[68px] shrink-0 items-center gap-1.5 rounded-sm py-0.5 font-mono text-xs tabular-nums transition-colors ${
+                        hasAudio ? 'cursor-pointer' : 'cursor-default'
+                      } ${
                         isActiveLine
-                          ? 'font-medium text-[#1E3A8A] dark:text-[#93C5FD]'
-                          : 'text-[#57534E] group-hover:text-[#1E3A8A] dark:text-[#A8A29E] dark:group-hover:text-[#93C5FD]'
+                          ? 'font-medium text-[var(--accent-text)]'
+                          : 'text-[#57534E] group-hover:text-[var(--accent-text)] dark:text-[#A8A29E]'
                       }`}
                     >
-                      {isActiveLine && isPlaying ? (
-                        <Pause className="h-3 w-3 shrink-0 text-[#1E3A8A] dark:text-[#93C5FD]" aria-hidden="true" />
-                      ) : (
-                        <Play
-                          className={`h-3 w-3 shrink-0 transition-opacity ${
-                            isActiveLine
-                              ? 'text-[#1E3A8A] opacity-100 dark:text-[#93C5FD]'
-                              : 'opacity-45 group-hover:text-[#1E3A8A] group-hover:opacity-100 dark:group-hover:text-[#93C5FD]'
-                          }`}
-                          aria-hidden="true"
-                        />
-                      )}
+                      {hasAudio &&
+                        (isActiveLine && isPlaying ? (
+                          <Pause className="h-3 w-3 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
+                        ) : (
+                          <Play
+                            className={`h-3 w-3 shrink-0 transition-opacity ${
+                              isActiveLine
+                                ? 'text-[var(--accent-text)] opacity-100'
+                                : 'opacity-45 group-hover:text-[var(--accent-text)] group-hover:opacity-100'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        ))}
                       <span dir="ltr">{entry.time}</span>
                     </button>
 
                     <p
-                      onClick={() => onPlayEntry(entry)}
-                      title={`לחץ להשמעה מדקה ${entry.time}`}
-                      className={`min-w-0 flex-1 cursor-pointer text-[#1C1917] dark:text-[#ECE8DF] ${FONT_SIZE_CLASSES[fontSize]}`}
+                      onClick={() => hasAudio && onPlayEntry(entry)}
+                      title={hasAudio ? `לחץ להשמעה מדקה ${entry.time}` : undefined}
+                      className={`min-w-0 flex-1 text-[#1C1917] dark:text-[#ECE8DF] ${
+                        hasAudio ? 'cursor-pointer' : ''
+                      } ${FONT_SIZE_CLASSES[fontSize]}`}
                     >
                       {highlightMatch(entry.text, searchQuery)}
                     </p>
@@ -584,7 +577,7 @@ export function TranscriptSection({
                         title={isBookmarked ? 'הסר סימניה' : 'שמור סימניה'}
                         className={`inline-flex h-8 w-8 items-center justify-center rounded-sm transition-colors hover:bg-[#E9E4D9] dark:hover:bg-[#252A34] ${
                           isBookmarked
-                            ? 'text-[#1E3A8A] opacity-100 dark:text-[#93C5FD]'
+                            ? 'text-[var(--accent-text)] opacity-100'
                             : 'text-[#57534E] dark:text-[#A8A29E]'
                         }`}
                       >
@@ -601,7 +594,7 @@ export function TranscriptSection({
                         }
                         aria-label="הוסף הערה לשורה זו"
                         title="הוסף הערה"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-[#57534E] transition-colors hover:bg-[#E9E4D9] hover:text-[#1E3A8A] dark:text-[#A8A29E] dark:hover:bg-[#252A34] dark:hover:text-[#93C5FD]"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-[#57534E] transition-colors hover:bg-[#E9E4D9] hover:text-[var(--accent-text)] dark:text-[#A8A29E] dark:hover:bg-[#252A34]"
                       >
                         <NotebookPen className="h-3.5 w-3.5" />
                       </button>
@@ -611,10 +604,10 @@ export function TranscriptSection({
                         onClick={() => handleCopy(entry)}
                         aria-label="העתק ציטוט"
                         title="העתק ציטוט"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-[#57534E] transition-colors hover:bg-[#E9E4D9] hover:text-[#1E3A8A] dark:text-[#A8A29E] dark:hover:bg-[#252A34] dark:hover:text-[#93C5FD]"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-[#57534E] transition-colors hover:bg-[#E9E4D9] hover:text-[var(--accent-text)] dark:text-[#A8A29E] dark:hover:bg-[#252A34]"
                       >
                         {copiedId === entry.id ? (
-                          <Check className="h-3.5 w-3.5 text-[#1E3A8A] dark:text-[#93C5FD]" />
+                          <Check className="h-3.5 w-3.5 text-[var(--accent-text)]" />
                         ) : (
                           <Copy className="h-3.5 w-3.5" />
                         )}
@@ -628,13 +621,13 @@ export function TranscriptSection({
         ) : (
           /* Continuous broadsheet reading mode */
           <div className="mt-8 space-y-12">
-            {groupedByChapter.map(([chapterId, entries]) => {
-              const chapter = CHAPTERS.find((c) => c.id === chapterId);
+            {groupedByChapter.map(([chapterId, chEntries]) => {
+              const chapter = chapters.find((c) => c.id === chapterId);
               return (
                 <div key={chapterId}>
                   {chapter && (
                     <div className="mb-4 border-b border-[#1C1917]/20 pb-2 dark:border-[#EFEBE3]/20">
-                      <p className="text-xs font-medium text-[#1E3A8A] dark:text-[#93C5FD]">
+                      <p className="text-xs font-medium text-[var(--accent-text)]">
                         פרק {chapter.number} ·{' '}
                         <span className="font-mono tabular-nums" dir="ltr">
                           {chapter.timeRange}
@@ -648,25 +641,29 @@ export function TranscriptSection({
                   <p
                     className={`font-editorial text-[#1C1917] dark:text-[#ECE8DF] ${FONT_SIZE_CLASSES[fontSize]}`}
                   >
-                    {entries.map((entry, idx) => {
-                      const isActiveLine = activeEntryId === entry.id;
+                    {chEntries.map((entry, idx) => {
+                      const isActiveLine = hasAudio && activeEntryId === entry.id;
                       return (
                         <span key={entry.id}>
                           <span
                             ref={(el) => {
                               rowRefs.current[entry.id] = el;
                             }}
-                            onClick={() => onPlayEntry(entry)}
-                            title={`לחץ להשמעה מדקה ${entry.time}`}
-                            className={`inline cursor-pointer rounded-sm px-0.5 transition-colors hover:bg-[#1E3A8A]/[0.1] hover:text-[#1E3A8A] dark:hover:bg-[#60A5FA]/[0.16] dark:hover:text-[#BFDBFE] ${
+                            onClick={() => hasAudio && onPlayEntry(entry)}
+                            title={hasAudio ? `לחץ להשמעה מדקה ${entry.time}` : undefined}
+                            className={`inline rounded-sm px-0.5 transition-colors ${
+                              hasAudio
+                                ? 'cursor-pointer hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text)]'
+                                : ''
+                            } ${
                               isActiveLine
-                                ? 'bg-[#1E3A8A]/[0.12] text-[#172554] dark:bg-[#60A5FA]/[0.2] dark:text-[#F8FAFC]'
+                                ? 'bg-[var(--accent-soft-strong)] text-[#172554] dark:text-[#F8FAFC]'
                                 : ''
                             } ${flashedId === entry.id ? 'flash-target' : ''}`}
                           >
                             {highlightMatch(entry.text, searchQuery)}
                           </span>
-                          {idx < entries.length - 1 && (
+                          {idx < chEntries.length - 1 && (
                             <span
                               aria-hidden="true"
                               className="mx-1.5 select-none text-[10px] text-[#B8B1A3] dark:text-[#4B515E]"

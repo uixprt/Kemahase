@@ -15,14 +15,68 @@
   --color-lapis: #1e3a8a;
   --color-lapis-deep: #172554;
   --color-lapis-light: #3b5998;
+  --color-cypress: #14534e;
+  --color-cypress-deep: #0d3b37;
 }
 
-:root {
+:root,
+[data-shiur-theme="lapis"] {
   color-scheme: light;
+  --accent-primary: #1e3a8a;
+  --accent-hover: #172554;
+  --accent-text: #1e3a8a;
+  --accent-text-strong: #163078;
+  --accent-fill: #1e3a8a;
+  --accent-border: rgba(30, 58, 138, 0.45);
+  --accent-soft: rgba(30, 58, 138, 0.08);
+  --accent-soft-strong: rgba(30, 58, 138, 0.13);
+  --accent-surface: rgba(239, 243, 251, 0.9);
+  --accent-mark-bg: rgba(30, 58, 138, 0.14);
+  --accent-flash-bg: rgba(30, 58, 138, 0.16);
 }
 
-.dark {
+.dark,
+.dark [data-shiur-theme="lapis"] {
   color-scheme: dark;
+  --accent-primary: #2b4ea2;
+  --accent-hover: #3b5fbc;
+  --accent-text: #93c5fd;
+  --accent-text-strong: #bfdbfe;
+  --accent-fill: #60a5fa;
+  --accent-border: rgba(96, 165, 250, 0.45);
+  --accent-soft: rgba(96, 165, 250, 0.12);
+  --accent-soft-strong: rgba(96, 165, 250, 0.2);
+  --accent-surface: rgba(23, 35, 59, 0.88);
+  --accent-mark-bg: rgba(147, 197, 253, 0.25);
+  --accent-flash-bg: rgba(96, 165, 250, 0.22);
+}
+
+[data-shiur-theme="cypress"] {
+  --accent-primary: #14534e;
+  --accent-hover: #0d3b37;
+  --accent-text: #14534e;
+  --accent-text-strong: #0f443f;
+  --accent-fill: #14534e;
+  --accent-border: rgba(20, 83, 78, 0.45);
+  --accent-soft: rgba(20, 83, 78, 0.08);
+  --accent-soft-strong: rgba(20, 83, 78, 0.13);
+  --accent-surface: rgba(235, 245, 244, 0.92);
+  --accent-mark-bg: rgba(20, 83, 78, 0.16);
+  --accent-flash-bg: rgba(20, 83, 78, 0.18);
+}
+
+.dark [data-shiur-theme="cypress"] {
+  --accent-primary: #1d6e67;
+  --accent-hover: #25857c;
+  --accent-text: #6ee7d8;
+  --accent-text-strong: #99f6e4;
+  --accent-fill: #5eead4;
+  --accent-border: rgba(94, 234, 212, 0.45);
+  --accent-soft: rgba(94, 234, 212, 0.12);
+  --accent-soft-strong: rgba(94, 234, 212, 0.2);
+  --accent-surface: rgba(16, 44, 42, 0.88);
+  --accent-mark-bg: rgba(94, 234, 212, 0.24);
+  --accent-flash-bg: rgba(94, 234, 212, 0.22);
 }
 
 html {
@@ -60,21 +114,21 @@ h3,
 
 /* Custom subtle highlight for transcript search hits */
 mark.shiur-mark {
-  background-color: rgba(30, 58, 138, 0.14);
+  background-color: var(--accent-mark-bg);
   color: inherit;
   border-radius: 2px;
   padding: 0 2px;
 }
 
 .dark mark.shiur-mark {
-  background-color: rgba(147, 197, 253, 0.25);
+  background-color: var(--accent-mark-bg);
   color: #f8fafc;
 }
 
 /* Active pulse highlight when jumping to a timestamp */
 @keyframes rowFlash {
   0% {
-    background-color: rgba(30, 58, 138, 0.16);
+    background-color: var(--accent-flash-bg);
   }
   100% {
     background-color: transparent;
@@ -83,17 +137,4 @@ mark.shiur-mark {
 
 .flash-target {
   animation: rowFlash 1.8s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.dark .flash-target {
-  animation: rowFlashDark 1.8s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes rowFlashDark {
-  0% {
-    background-color: rgba(96, 165, 250, 0.22);
-  }
-  100% {
-    background-color: transparent;
-  }
 }

@@ -19,10 +19,10 @@ export default defineConfig(() => {
         includeAssets: ['favicon.ico', 'favicon-32x32.png', 'apple-touch-icon.png'],
         manifest: {
           id: basePath,
-          name: 'שורש הגאולה — כמעשה ארץ מצרים',
-          short_name: 'שורש הגאולה',
+          name: 'שיעור״ם — שיעורי ר׳ משה זצ״ל',
+          short_name: 'שיעור״ם',
           description:
-            'מהדורת לימוד, מצגת של 60 שקפים ותמליל מסונכרן לשיעורו של הגאון ר׳ משה שפירא זצ״ל.',
+            'ספריית מהדורות לימוד, מצגות ותמלילים מלאים ומסונכרנים לשיעורי הגאון ר׳ משה שפירא זצ״ל.',
           lang: 'he',
           dir: 'rtl',
           theme_color: '#1E3A8A',

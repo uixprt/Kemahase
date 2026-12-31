@@ -41,10 +41,10 @@ export function PWAInstallButton({
 
   const buttonClass =
     variant === 'menu'
-      ? 'flex min-h-[44px] w-full cursor-pointer items-center justify-between border-b border-[#D9D2C4] text-right text-sm font-medium text-[#1E3A8A] dark:border-[#2A2E37] dark:text-[#93C5FD]'
+      ? 'flex min-h-[44px] w-full cursor-pointer items-center justify-between border-b border-[#D9D2C4] text-right text-sm font-medium text-[var(--accent-text)] dark:border-[#2A2E37]'
       : variant === 'header'
-        ? 'inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-sm border border-[#1E3A8A]/45 bg-[#1E3A8A]/[0.06] px-2.5 text-xs font-medium text-[#1E3A8A] transition-colors hover:bg-[#1E3A8A]/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] dark:border-[#60A5FA]/45 dark:bg-[#60A5FA]/[0.1] dark:text-[#BFDBFE] dark:hover:bg-[#60A5FA]/[0.18]'
-        : 'inline-flex cursor-pointer items-center gap-1.5 rounded-sm border border-[#1E3A8A]/40 bg-white px-3 py-1.5 text-xs font-medium text-[#1E3A8A] transition-colors hover:border-[#1E3A8A] hover:bg-[#1E3A8A]/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] dark:border-[#60A5FA]/45 dark:bg-[#181C23] dark:text-[#93C5FD] dark:hover:border-[#93C5FD]';
+        ? 'inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-sm border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 text-xs font-medium text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-soft-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)]'
+        : 'inline-flex cursor-pointer items-center gap-1.5 rounded-sm border border-[var(--accent-border)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] transition-colors hover:border-[var(--accent-fill)] hover:bg-[var(--accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] dark:bg-[#181C23]';
 
   return (
     <>
@@ -77,17 +77,17 @@ export function PWAInstallButton({
 
             <ol className="mt-4 space-y-3 text-sm leading-relaxed text-[#44403C] dark:text-[#D5D0C6]">
               <li className="flex items-start gap-2.5">
-                <span className="font-mono text-xs font-semibold text-[#1E3A8A] dark:text-[#93C5FD]">
+                <span className="font-mono text-xs font-semibold text-[var(--accent-text)]">
                   1.
                 </span>
                 <span>
                   לחץ על כפתור <strong>השיתוף</strong>{' '}
-                  <Share className="inline h-3.5 w-3.5 align-text-bottom text-[#1E3A8A] dark:text-[#93C5FD]" aria-hidden="true" />{' '}
+                  <Share className="inline h-3.5 w-3.5 align-text-bottom text-[var(--accent-text)]" aria-hidden="true" />{' '}
                   בסרגל של Safari.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="font-mono text-xs font-semibold text-[#1E3A8A] dark:text-[#93C5FD]">
+                <span className="font-mono text-xs font-semibold text-[var(--accent-text)]">
                   2.
                 </span>
                 <span>
@@ -95,7 +95,7 @@ export function PWAInstallButton({
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="font-mono text-xs font-semibold text-[#1E3A8A] dark:text-[#93C5FD]">
+                <span className="font-mono text-xs font-semibold text-[var(--accent-text)]">
                   3.
                 </span>
                 <span>
@@ -110,7 +110,7 @@ export function PWAInstallButton({
                 setShowIOSGuide(false);
                 onAfterAction?.();
               }}
-              className="mt-5 w-full cursor-pointer rounded-sm bg-[#1E3A8A] py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#172554] dark:bg-[#2B4EA2] dark:hover:bg-[#3B5FBC]"
+              className="mt-5 w-full cursor-pointer rounded-sm bg-[var(--accent-primary)] py-2.5 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
             >
               הבנתי
             </button>

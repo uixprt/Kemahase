@@ -1,14 +1,22 @@
 import { ShiurSlide } from '../data/slidesData';
-import { getSlideBackground } from '../data/slideBackgrounds';
+import { SlideBackground } from '../data/slideBackgrounds';
 
 interface SlideCanvasProps {
   slide: ShiurSlide;
+  getBackground: (slideId: number) => SlideBackground;
+  footerLabel: string;
   compact?: boolean;
   totalSlides?: number;
 }
 
-export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideCanvasProps) {
-  const bg = getSlideBackground(slide.id);
+export function SlideCanvas({
+  slide,
+  getBackground,
+  footerLabel,
+  compact = false,
+  totalSlides = 60,
+}: SlideCanvasProps) {
+  const bg = getBackground(slide.id);
 
   // Calibrated contrast scrims guaranteeing WCAG AA/AAA text contrast in both light and dark modes
   const scrimClass = bg.isBright
@@ -52,7 +60,7 @@ export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideC
             compact ? 'pb-1 text-[8px]' : 'pb-2.5 text-xs'
           }`}
         >
-          <span className="truncate font-semibold text-[#163078] dark:text-[#BFDBFE]">
+          <span className="truncate font-semibold text-[var(--accent-text-strong)]">
             {slide.kicker}
           </span>
           <span className="shrink-0 font-mono font-medium tabular-nums text-[#3F3A36] dark:text-[#D5D0C6]">
@@ -75,7 +83,7 @@ export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideC
               </h3>
               {slide.subtitle && !compact && (
                 <>
-                  <div className="mx-auto my-4 h-px w-20 bg-[#163078]/60 dark:bg-[#93C5FD]/60" />
+                  <div className="mx-auto my-4 h-px w-20 bg-[var(--accent-text-strong)]/60" />
                   <p className="font-editorial text-base leading-relaxed text-[#2F2B28] sm:text-xl dark:text-[#E5E0D6]">
                     {slide.subtitle}
                   </p>
@@ -101,7 +109,7 @@ export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideC
                 ״{slide.quoteText}״
               </blockquote>
               {slide.quoteSource && !compact && (
-                <p className="mt-4 font-mono text-xs font-medium text-[#163078] dark:text-[#BFDBFE]">
+                <p className="mt-4 font-mono text-xs font-medium text-[var(--accent-text-strong)]">
                   {slide.quoteSource}
                 </p>
               )}
@@ -124,7 +132,7 @@ export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideC
                   }`}
                 >
                   <p
-                    className={`font-editorial font-semibold leading-snug text-[#163078] dark:text-[#BFDBFE] ${
+                    className={`font-editorial font-semibold leading-snug text-[var(--accent-text-strong)] ${
                       compact
                         ? 'line-clamp-2 text-[8px]'
                         : 'text-lg sm:text-2xl lg:text-[1.7rem]'
@@ -145,7 +153,7 @@ export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideC
                     <li key={i} className="flex items-start gap-2.5">
                       <span
                         aria-hidden="true"
-                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#163078] dark:bg-[#93C5FD]"
+                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-text-strong)]"
                       />
                       <span>{pt}</span>
                     </li>
@@ -171,7 +179,7 @@ export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideC
                       key={i}
                       className="flex items-start gap-3 border-b border-[#C8BFAF]/55 pb-3 last:border-b-0 last:pb-0 dark:border-[#3D4658]/65"
                     >
-                      <span className="mt-0.5 shrink-0 font-mono text-xs font-semibold tabular-nums text-[#163078] dark:text-[#BFDBFE]">
+                      <span className="mt-0.5 shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--accent-text-strong)]">
                         0{i + 1}
                       </span>
                       <span>{pt}</span>
@@ -223,12 +231,12 @@ export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideC
                 </div>
 
                 <div
-                  className={`border border-[#163078]/45 bg-[#EFF3FB]/90 backdrop-blur-[2px] dark:border-[#93C5FD]/45 dark:bg-[#17233B]/88 ${
+                  className={`border border-[var(--accent-border)] bg-[var(--accent-surface)] backdrop-blur-[2px] ${
                     compact ? 'p-1' : 'p-4 sm:p-5 lg:p-6'
                   }`}
                 >
                   <p
-                    className={`font-semibold text-[#163078] dark:text-[#BFDBFE] ${
+                    className={`font-semibold text-[var(--accent-text-strong)] ${
                       compact ? 'truncate text-[7px]' : 'text-xs'
                     }`}
                   >
@@ -277,7 +285,7 @@ export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideC
                     className={`${cardSurfaceClass} ${compact ? 'p-1' : 'p-3.5 sm:p-4'}`}
                   >
                     <span
-                      className={`font-mono font-semibold tabular-nums text-[#163078] dark:text-[#BFDBFE] ${
+                      className={`font-mono font-semibold tabular-nums text-[var(--accent-text-strong)] ${
                         compact ? 'text-[6px]' : 'text-xs'
                       }`}
                     >
@@ -325,7 +333,7 @@ export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideC
                     className={`${cardSurfaceClass} ${compact ? 'p-1' : 'p-4 sm:p-5'}`}
                   >
                     <p
-                      className={`font-editorial font-bold text-[#163078] dark:text-[#BFDBFE] ${
+                      className={`font-editorial font-bold text-[var(--accent-text-strong)] ${
                         compact ? 'truncate text-[8px]' : 'text-xl sm:text-2xl'
                       }`}
                     >
@@ -370,7 +378,7 @@ export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideC
                     }`}
                   >
                     <span
-                      className={`font-editorial font-bold leading-none text-[#163078] dark:text-[#BFDBFE] ${
+                      className={`font-editorial font-bold leading-none text-[var(--accent-text-strong)] ${
                         compact ? 'text-sm' : 'text-4xl sm:text-5xl lg:text-6xl'
                       }`}
                     >
@@ -400,7 +408,7 @@ export function SlideCanvas({ slide, compact = false, totalSlides = 60 }: SlideC
           }`}
         >
           <span className={compact ? 'truncate' : 'font-medium'}>
-            {slide.closing ?? 'כמעשה ארץ מצרים אשר ישבתם בה'}
+            {slide.closing ?? footerLabel}
           </span>
           <span
             className="inline-flex shrink-0 items-center gap-1 font-mono font-medium tabular-nums [unicode-bidi:isolate]"

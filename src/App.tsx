@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArchivePage } from './components/ArchivePage';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
 import { PolaritiesSection } from './components/PolaritiesSection';
@@ -13,20 +14,26 @@ import { TranscriptSection, TranscriptViewMode } from './components/TranscriptSe
 import { NotebookDrawer } from './components/NotebookDrawer';
 import { AudioPlayerBar } from './components/AudioPlayerBar';
 import { PWAInstallButton } from './components/PWAInstallButton';
-import { CHAPTERS, SOURCES } from './data/shiurContent';
-import {
-  TRANSCRIPT_ENTRIES,
-  TranscriptEntry,
-  parseTimeToSeconds,
-} from './data/transcriptData';
-import { SHIUR_SLIDES } from './data/slidesData';
-import { BookmarkItem, StudyNote, StudyState } from './types';
+import { DEFAULT_SHIUR_ID, SHIURIM, getShiurById } from './data/shiurim';
+import { TranscriptEntry, parseTimeToSeconds } from './data/transcriptData';
+import { BookmarkItem, ShiurDefinition, StudyNote, StudyState } from './types';
 
-const STORAGE_KEY = 'shiur-shoresh-hageula-v1';
-const SESSION_STORAGE_KEY = 'shiur-shoresh-hageula-session-v1';
-const SHIUR_AUDIO_URL = `${import.meta.env.BASE_URL}audio/shiur.mp3`;
-const SHIUR_AUDIO_LABEL = '389 שמות תשנ״ה — כמעשה ארץ מצרים אשר ישבתם בה';
+const LEGACY_STATE_KEY = 'shiur-shoresh-hageula-v1';
+const LEGACY_SESSION_KEY = 'shiur-shoresh-hageula-session-v1';
+const GLOBAL_PREFS_KEY = 'shiuram-prefs-v1';
+const LAST_ROUTE_KEY = 'shiuram-last-route-v1';
+const STATE_KEY_PREFIX = 'shiuram-state-v1:';
+const SESSION_KEY_PREFIX = 'shiuram-session-v1:';
 const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.25];
+
+const IN_SHIUR_ANCHORS = new Set(['top', 'chapters', 'polarities', 'sources', 'transcript']);
+
+type AppRoute = { kind: 'archive' } | { kind: 'shiur'; shiurId: string };
+
+interface GlobalPrefs {
+  theme: 'light' | 'dark';
+  fontSize: StudyState['fontSize'];
+}
 
 interface SavedSession {
   viewMode: TranscriptViewMode;
@@ -38,6 +45,17 @@ interface SavedSession {
   autoScroll: boolean;
 }
 
+const DEFAULT_PREFS: GlobalPrefs = {
+  theme: 'light',
+  fontSize: 'base',
+};
+
+const DEFAULT_STATE: Omit<StudyState, 'theme' | 'fontSize'> = {
+  completedChapters: [],
+  bookmarks: [],
+  notes: [],
+};
+
 const DEFAULT_SESSION: SavedSession = {
   viewMode: 'lines',
   activeSlideIndex: 0,
@@ -48,9 +66,77 @@ const DEFAULT_SESSION: SavedSession = {
   autoScroll: true,
 };
 
-function loadInitialSession(): SavedSession {
+function loadGlobalPrefs(): GlobalPrefs {
   try {
-    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    const raw = window.localStorage.getItem(GLOBAL_PREFS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<GlobalPrefs>;
+      return {
+        theme: parsed.theme === 'dark' ? 'dark' : 'light',
+        fontSize:
+          parsed.fontSize === 'sm' ||
+          parsed.fontSize === 'base' ||
+          parsed.fontSize === 'lg' ||
+          parsed.fontSize === 'xl'
+            ? parsed.fontSize
+            : 'base',
+      };
+    }
+    // Migrate from legacy single-shiur prefs once
+    const legacy = window.localStorage.getItem(LEGACY_STATE_KEY);
+    if (legacy) {
+      const parsed = JSON.parse(legacy) as Partial<StudyState>;
+      return {
+        theme: parsed.theme === 'dark' ? 'dark' : 'light',
+        fontSize:
+          parsed.fontSize === 'sm' ||
+          parsed.fontSize === 'base' ||
+          parsed.fontSize === 'lg' ||
+          parsed.fontSize === 'xl'
+            ? parsed.fontSize
+            : 'base',
+      };
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return DEFAULT_PREFS;
+}
+
+function loadShiurState(shiurId: string): Omit<StudyState, 'theme' | 'fontSize'> {
+  try {
+    const key = `${STATE_KEY_PREFIX}${shiurId}`;
+    let raw = window.localStorage.getItem(key);
+    if (!raw && shiurId === DEFAULT_SHIUR_ID) {
+      raw = window.localStorage.getItem(LEGACY_STATE_KEY);
+    }
+    if (!raw) return DEFAULT_STATE;
+    const parsed = JSON.parse(raw) as Partial<StudyState>;
+    return {
+      completedChapters: Array.isArray(parsed.completedChapters) ? parsed.completedChapters : [],
+      bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
+      notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+    };
+  } catch {
+    return DEFAULT_STATE;
+  }
+}
+
+function writeShiurState(shiurId: string, state: Omit<StudyState, 'theme' | 'fontSize'>): void {
+  try {
+    window.localStorage.setItem(`${STATE_KEY_PREFIX}${shiurId}`, JSON.stringify(state));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+function loadShiurSession(shiur: ShiurDefinition): SavedSession {
+  try {
+    const key = `${SESSION_KEY_PREFIX}${shiur.id}`;
+    let raw = window.localStorage.getItem(key);
+    if (!raw && shiur.id === DEFAULT_SHIUR_ID) {
+      raw = window.localStorage.getItem(LEGACY_SESSION_KEY);
+    }
     if (!raw) return DEFAULT_SESSION;
     const parsed = JSON.parse(raw) as Partial<SavedSession>;
     const viewMode: TranscriptViewMode =
@@ -61,7 +147,7 @@ function loadInitialSession(): SavedSession {
       typeof parsed.activeSlideIndex === 'number' && Number.isFinite(parsed.activeSlideIndex)
         ? Math.floor(parsed.activeSlideIndex)
         : 0;
-    const activeSlideIndex = Math.max(0, Math.min(SHIUR_SLIDES.length - 1, rawSlideIdx));
+    const activeSlideIndex = Math.max(0, Math.min(shiur.slides.length - 1, rawSlideIdx));
     const currentTime =
       typeof parsed.currentTime === 'number' &&
       Number.isFinite(parsed.currentTime) &&
@@ -86,70 +172,246 @@ function loadInitialSession(): SavedSession {
   }
 }
 
-function writeSession(session: SavedSession): void {
+function writeShiurSession(shiurId: string, session: SavedSession): void {
   try {
-    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    window.localStorage.setItem(`${SESSION_KEY_PREFIX}${shiurId}`, JSON.stringify(session));
   } catch {
     // Ignore quota errors
   }
 }
 
-function findActiveEntryId(seconds: number): string | null {
-  if (TRANSCRIPT_ENTRIES.length === 0) return null;
+function parseRouteFromHash(): AppRoute | null {
+  const hash = window.location.hash.replace(/^#/, '').trim();
+  if (!hash) return null;
+  if (hash === 'archive') return { kind: 'archive' };
+  if (hash.startsWith('shiur/')) {
+    const id = decodeURIComponent(hash.slice('shiur/'.length).split('?')[0]);
+    if (getShiurById(id)) return { kind: 'shiur', shiurId: id };
+  }
+  if (IN_SHIUR_ANCHORS.has(hash)) {
+    return { kind: 'shiur', shiurId: getLastShiurId() };
+  }
+  return null;
+}
+
+function getLastShiurId(): string {
+  try {
+    const saved = window.localStorage.getItem(LAST_ROUTE_KEY);
+    if (saved && saved.startsWith('shiur:')) {
+      const id = saved.slice('shiur:'.length);
+      if (getShiurById(id)) return id;
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_SHIUR_ID;
+}
+
+function resolveInitialRoute(): AppRoute {
+  const fromHash = parseRouteFromHash();
+  if (fromHash) return fromHash;
+  try {
+    const saved = window.localStorage.getItem(LAST_ROUTE_KEY);
+    if (saved === 'archive') return { kind: 'archive' };
+    if (saved && saved.startsWith('shiur:')) {
+      const id = saved.slice('shiur:'.length);
+      if (getShiurById(id)) return { kind: 'shiur', shiurId: id };
+    }
+  } catch {
+    // ignore
+  }
+  return { kind: 'shiur', shiurId: DEFAULT_SHIUR_ID };
+}
+
+function findActiveEntryId(entries: TranscriptEntry[], seconds: number): string | null {
+  if (entries.length === 0) return null;
   let lo = 0;
-  let hi = TRANSCRIPT_ENTRIES.length - 1;
+  let hi = entries.length - 1;
   let candidate = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
-    if (TRANSCRIPT_ENTRIES[mid].seconds <= seconds + 0.25) {
+    if (entries[mid].seconds <= seconds + 0.25) {
       candidate = mid;
       lo = mid + 1;
     } else {
       hi = mid - 1;
     }
   }
-  return candidate >= 0 ? TRANSCRIPT_ENTRIES[candidate].id : TRANSCRIPT_ENTRIES[0].id;
-}
-
-const DEFAULT_STATE: StudyState = {
-  completedChapters: [],
-  bookmarks: [],
-  notes: [],
-  fontSize: 'base',
-  theme: 'light',
-};
-
-function loadInitialState(): StudyState {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_STATE;
-    const parsed = JSON.parse(raw) as Partial<StudyState>;
-    return {
-      completedChapters: Array.isArray(parsed.completedChapters) ? parsed.completedChapters : [],
-      bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
-      notes: Array.isArray(parsed.notes) ? parsed.notes : [],
-      fontSize:
-        parsed.fontSize === 'sm' ||
-        parsed.fontSize === 'base' ||
-        parsed.fontSize === 'lg' ||
-        parsed.fontSize === 'xl'
-          ? parsed.fontSize
-          : 'base',
-      theme: parsed.theme === 'dark' ? 'dark' : 'light',
-    };
-  } catch {
-    return DEFAULT_STATE;
-  }
+  return candidate >= 0 ? entries[candidate].id : entries[0].id;
 }
 
 export default function App() {
+  const [prefs, setPrefs] = useState<GlobalPrefs>(loadGlobalPrefs);
+  const [route, setRoute] = useState<AppRoute>(resolveInitialRoute);
+  const [lastShiurId, setLastShiurId] = useState<string>(() => {
+    const init = resolveInitialRoute();
+    return init.kind === 'shiur' ? init.shiurId : getLastShiurId();
+  });
+  const [pendingArchiveJumpTime, setPendingArchiveJumpTime] = useState<string | null>(null);
+  const [completedSnapshot, setCompletedSnapshot] = useState<Record<string, number[]>>(() => {
+    const map: Record<string, number[]> = {};
+    for (const s of SHIURIM) {
+      map[s.id] = loadShiurState(s.id).completedChapters;
+    }
+    return map;
+  });
+
+  // Persist global prefs
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(GLOBAL_PREFS_KEY, JSON.stringify(prefs));
+    } catch {
+      // ignore
+    }
+  }, [prefs]);
+
+  // Sync Tailwind v4 `.dark` class on <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    if (prefs.theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+  }, [prefs.theme]);
+
+  // Sync route changes with localStorage and hash
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        LAST_ROUTE_KEY,
+        route.kind === 'archive' ? 'archive' : `shiur:${route.shiurId}`
+      );
+    } catch {
+      // ignore
+    }
+    if (route.kind === 'shiur') {
+      setLastShiurId(route.shiurId);
+    }
+  }, [route]);
+
+  // Listen for browser back/forward hash navigation
+  useEffect(() => {
+    const onHashChange = () => {
+      const next = parseRouteFromHash();
+      if (!next) return;
+      // Preserve in-shiur anchor scrolling without resetting
+      const rawHash = window.location.hash.replace(/^#/, '');
+      if (IN_SHIUR_ANCHORS.has(rawHash) && route.kind === 'shiur') {
+        return;
+      }
+      setRoute(next);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [route.kind]);
+
+  // Update document title & browser theme-color to match route/shiur accent
+  useEffect(() => {
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (route.kind === 'archive') {
+      document.title = 'שיעור״ם — שיעורי ר׳ משה זצ״ל | ארכיון השיעורים';
+      metaTheme?.setAttribute('content', '#1E3A8A');
+      return;
+    }
+    const shiur = getShiurById(route.shiurId);
+    if (shiur) {
+      document.title = `${shiur.shortTitle} | שיעור״ם — שיעורי ר׳ משה זצ״ל`;
+      metaTheme?.setAttribute('content', shiur.accentSwatch);
+    }
+  }, [route]);
+
+  const handleToggleTheme = useCallback(() => {
+    setPrefs((prev) => ({
+      ...prev,
+      theme: prev.theme === 'light' ? 'dark' : 'light',
+    }));
+  }, []);
+
+  const handleChangeFontSize = useCallback((fontSize: StudyState['fontSize']) => {
+    setPrefs((prev) => ({ ...prev, fontSize }));
+  }, []);
+
+  const handleOpenArchive = useCallback(() => {
+    // Refresh completion counts before displaying archive
+    const map: Record<string, number[]> = {};
+    for (const s of SHIURIM) {
+      map[s.id] = loadShiurState(s.id).completedChapters;
+    }
+    setCompletedSnapshot(map);
+    setRoute({ kind: 'archive' });
+    window.location.hash = '#archive';
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const handleSelectShiur = useCallback((shiurId: string, jumpToTime?: string) => {
+    setPendingArchiveJumpTime(jumpToTime ?? null);
+    setRoute({ kind: 'shiur', shiurId });
+    window.location.hash = `#shiur/${encodeURIComponent(shiurId)}`;
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  if (route.kind === 'archive') {
+    return (
+      <ArchivePage
+        theme={prefs.theme}
+        onToggleTheme={handleToggleTheme}
+        activeShiurId={lastShiurId}
+        onSelectShiur={handleSelectShiur}
+        completedByShiur={completedSnapshot}
+      />
+    );
+  }
+
+  const activeShiur = getShiurById(route.shiurId) ?? getShiurById(DEFAULT_SHIUR_ID) ?? SHIURIM[0];
+
+  return (
+    <ShiurStudyView
+      key={activeShiur.id}
+      shiur={activeShiur}
+      theme={prefs.theme}
+      fontSize={prefs.fontSize}
+      onToggleTheme={handleToggleTheme}
+      onChangeFontSize={handleChangeFontSize}
+      onOpenArchive={handleOpenArchive}
+      initialJumpTime={pendingArchiveJumpTime}
+      onClearInitialJumpTime={() => setPendingArchiveJumpTime(null)}
+    />
+  );
+}
+
+interface ShiurStudyViewProps {
+  shiur: ShiurDefinition;
+  theme: 'light' | 'dark';
+  fontSize: StudyState['fontSize'];
+  onToggleTheme: () => void;
+  onChangeFontSize: (size: StudyState['fontSize']) => void;
+  onOpenArchive: () => void;
+  initialJumpTime: string | null;
+  onClearInitialJumpTime: () => void;
+}
+
+function ShiurStudyView({
+  shiur,
+  theme,
+  fontSize,
+  onToggleTheme,
+  onChangeFontSize,
+  onOpenArchive,
+  initialJumpTime,
+  onClearInitialJumpTime,
+}: ShiurStudyViewProps) {
+  const hasAudio = Boolean(shiur.audioUrl);
+
   const initialSessionRef = useRef<SavedSession | null>(null);
   if (!initialSessionRef.current) {
-    initialSessionRef.current = loadInitialSession();
+    initialSessionRef.current = loadShiurSession(shiur);
   }
   const initialSession = initialSessionRef.current;
 
-  const [state, setState] = useState<StudyState>(loadInitialState);
+  const [state, setState] = useState<Omit<StudyState, 'theme' | 'fontSize'>>(() =>
+    loadShiurState(shiur.id)
+  );
   const [activeChapterId, setActiveChapterId] = useState<number>(1);
   const [notebookOpen, setNotebookOpen] = useState(false);
   const [targetTime, setTargetTime] = useState<string | null>(null);
@@ -168,41 +430,40 @@ export default function App() {
     timeRef?: string;
   } | null>(null);
 
-  // Synced audio streaming state (restored from localStorage)
+  // Synced audio streaming state
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
-  const [currentTime, setCurrentTime] = useState(initialSession.currentTime);
-  const [duration, setDuration] = useState(0);
+  const [currentTime, setCurrentTime] = useState(hasAudio ? initialSession.currentTime : 0);
+  const [duration, setDuration] = useState(hasAudio ? 0 : shiur.durationSeconds);
   const [playbackRate, setPlaybackRate] = useState(initialSession.playbackRate);
   const [autoScroll, setAutoScroll] = useState(initialSession.autoScroll);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [audioRefEl, setAudioRefEl] = useState<HTMLAudioElement | null>(null);
   const [pendingSeek, setPendingSeek] = useState<number | null>(
-    initialSession.currentTime > 0 ? initialSession.currentTime : null
+    hasAudio && initialSession.currentTime > 0 ? initialSession.currentTime : null
   );
-  const pendingSeekShouldPlayRef = useRef(initialSession.wasPlaying);
+  const pendingSeekShouldPlayRef = useRef(hasAudio && initialSession.wasPlaying);
   const latestSessionRef = useRef<SavedSession>(initialSession);
   const lastSavedTimeRef = useRef<number>(initialSession.currentTime);
 
-  const persistSession = useCallback((patch: Partial<SavedSession>) => {
-    const next: SavedSession = { ...latestSessionRef.current, ...patch };
-    latestSessionRef.current = next;
-    if (typeof patch.currentTime === 'number') {
-      lastSavedTimeRef.current = patch.currentTime;
-    }
-    writeSession(next);
-  }, []);
+  const persistSession = useCallback(
+    (patch: Partial<SavedSession>) => {
+      const next: SavedSession = { ...latestSessionRef.current, ...patch };
+      latestSessionRef.current = next;
+      if (typeof patch.currentTime === 'number') {
+        lastSavedTimeRef.current = patch.currentTime;
+      }
+      writeShiurSession(shiur.id, next);
+    },
+    [shiur.id]
+  );
 
-  // Persist study state to localStorage
+  // Persist per-shiur study state
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore quota errors
-    }
-  }, [state]);
+    writeShiurState(shiur.id, state);
+  }, [shiur.id, state]);
 
-  // Persist view mode, slide index, sync toggle, playback speed, and auto-scroll immediately
+  // Persist session UI settings
   useEffect(() => {
     persistSession({
       viewMode: transcriptViewMode,
@@ -215,6 +476,7 @@ export default function App() {
 
   // Flush exact audio timestamp before page unload or backgrounding
   useEffect(() => {
+    if (!hasAudio) return;
     const flushSession = () => {
       const exactTime =
         pendingSeek !== null
@@ -230,17 +492,7 @@ export default function App() {
       window.removeEventListener('pagehide', flushSession);
       window.removeEventListener('beforeunload', flushSession);
     };
-  }, [audioRefEl, pendingSeek, persistSession]);
-
-  // Sync Tailwind v4 `.dark` class on <html>
-  useEffect(() => {
-    const root = document.documentElement;
-    if (state.theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-  }, [state.theme]);
+  }, [hasAudio, audioRefEl, pendingSeek, persistSession]);
 
   // Sync playback rate
   useEffect(() => {
@@ -249,11 +501,14 @@ export default function App() {
     }
   }, [audioRefEl, playbackRate]);
 
-  // Apply queued seek (and silent resume if previously playing) once audio metadata finishes loading
+  // Apply queued seek once audio metadata finishes loading
   useEffect(() => {
-    if (!audioRefEl || pendingSeek === null) return;
+    if (!hasAudio || !audioRefEl || pendingSeek === null) return;
     if (audioRefEl.readyState >= 1) {
-      const maxDur = Number.isFinite(audioRefEl.duration) && audioRefEl.duration > 0 ? audioRefEl.duration : pendingSeek;
+      const maxDur =
+        Number.isFinite(audioRefEl.duration) && audioRefEl.duration > 0
+          ? audioRefEl.duration
+          : pendingSeek;
       const clamped = Math.max(0, Math.min(maxDur, pendingSeek));
       audioRefEl.currentTime = clamped;
       setCurrentTime(clamped);
@@ -262,23 +517,35 @@ export default function App() {
       }
       setPendingSeek(null);
     }
-  }, [audioRefEl, pendingSeek, duration]);
+  }, [hasAudio, audioRefEl, pendingSeek, duration]);
+
+  // Jump straight to matching transcript timestamp if coming from Archive search hit
+  useEffect(() => {
+    if (!initialJumpTime) return;
+    setTranscriptViewMode('lines');
+    setTargetTime(initialJumpTime);
+    const timer = window.setTimeout(() => {
+      document.getElementById('transcript')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      onClearInitialJumpTime();
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [initialJumpTime, onClearInitialJumpTime]);
 
   // Track active chapter while scrolling
   useEffect(() => {
     const handleScroll = () => {
       const scrollY = window.scrollY + 200;
-      for (let i = CHAPTERS.length - 1; i >= 0; i--) {
-        const el = document.getElementById(`chapter-${CHAPTERS[i].id}`);
+      for (let i = shiur.chapters.length - 1; i >= 0; i--) {
+        const el = document.getElementById(`chapter-${shiur.chapters[i].id}`);
         if (el && el.offsetTop <= scrollY) {
-          setActiveChapterId(CHAPTERS[i].id);
+          setActiveChapterId(shiur.chapters[i].id);
           return;
         }
       }
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  }, [shiur.chapters]);
 
   const handleToggleChapterComplete = useCallback((chapterId: number) => {
     setState((prev) => {
@@ -368,7 +635,7 @@ export default function App() {
 
   const seekAndPlay = useCallback(
     (seconds: number) => {
-      if (!audioRefEl) return;
+      if (!hasAudio || !audioRefEl) return;
       setAudioError(null);
       const clamped = Math.max(0, seconds);
       persistSession({ currentTime: clamped, wasPlaying: true });
@@ -387,11 +654,11 @@ export default function App() {
         audioRefEl.load();
       }
     },
-    [audioRefEl, persistSession]
+    [hasAudio, audioRefEl, persistSession]
   );
 
   const handleTogglePlay = useCallback(() => {
-    if (!audioRefEl) return;
+    if (!hasAudio || !audioRefEl) return;
     setAudioError(null);
     if (audioRefEl.paused) {
       if (pendingSeek !== null) {
@@ -409,11 +676,11 @@ export default function App() {
       pendingSeekShouldPlayRef.current = false;
       audioRefEl.pause();
     }
-  }, [audioRefEl, pendingSeek]);
+  }, [hasAudio, audioRefEl, pendingSeek]);
 
   const handleSeek = useCallback(
     (seconds: number) => {
-      if (!audioRefEl) return;
+      if (!hasAudio || !audioRefEl) return;
       const clamped = Math.max(0, Math.min(duration > 0 ? duration : seconds, seconds));
       persistSession({ currentTime: clamped });
       if (audioRefEl.readyState >= 1) {
@@ -427,12 +694,12 @@ export default function App() {
         audioRefEl.load();
       }
     },
-    [audioRefEl, duration, persistSession]
+    [hasAudio, audioRefEl, duration, persistSession]
   );
 
   const handleSkip = useCallback(
     (delta: number) => {
-      if (!audioRefEl) return;
+      if (!hasAudio || !audioRefEl) return;
       const baseTime =
         pendingSeek !== null
           ? pendingSeek
@@ -452,7 +719,7 @@ export default function App() {
         audioRefEl.load();
       }
     },
-    [audioRefEl, duration, currentTime, pendingSeek, persistSession]
+    [hasAudio, audioRefEl, duration, currentTime, pendingSeek, persistSession]
   );
 
   const handleCycleSpeed = useCallback(() => {
@@ -464,14 +731,15 @@ export default function App() {
 
   const handlePlayEntry = useCallback(
     (entry: TranscriptEntry) => {
-      const isSameActive = findActiveEntryId(currentTime) === entry.id;
+      if (!hasAudio) return;
+      const isSameActive = findActiveEntryId(shiur.transcript, currentTime) === entry.id;
       if (isSameActive && isPlaying) {
         audioRefEl?.pause();
       } else {
         seekAndPlay(entry.seconds);
       }
     },
-    [currentTime, isPlaying, audioRefEl, seekAndPlay]
+    [hasAudio, shiur.transcript, currentTime, isPlaying, audioRefEl, seekAndPlay]
   );
 
   const handleJumpToTime = useCallback(
@@ -481,9 +749,11 @@ export default function App() {
       if (section && !section.contains(document.activeElement)) {
         section.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-      seekAndPlay(parseTimeToSeconds(time));
+      if (hasAudio) {
+        seekAndPlay(parseTimeToSeconds(time));
+      }
     },
-    [seekAndPlay]
+    [hasAudio, seekAndPlay]
   );
 
   const handleOpenSlides = useCallback(() => {
@@ -519,32 +789,25 @@ export default function App() {
     []
   );
 
-  const handleToggleTheme = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      theme: prev.theme === 'light' ? 'dark' : 'light',
-    }));
-  }, []);
-
-  const handleChangeFontSize = useCallback((fontSize: StudyState['fontSize']) => {
-    setState((prev) => ({ ...prev, fontSize }));
-  }, []);
-
   const handleClearTargetTime = useCallback(() => setTargetTime(null), []);
   const handleClearDraft = useCallback(() => setDraftNote(null), []);
 
   const notebookCount = state.bookmarks.length + state.notes.length;
-  const activeEntryId = findActiveEntryId(currentTime);
+  const activeEntryId = hasAudio ? findActiveEntryId(shiur.transcript, currentTime) : null;
   const activeEntryText = activeEntryId
-    ? TRANSCRIPT_ENTRIES.find((e) => e.id === activeEntryId)?.text ?? null
+    ? shiur.transcript.find((e) => e.id === activeEntryId)?.text ?? null
     : null;
 
   return (
-    <div className="min-h-screen bg-[#F8F6F1] pb-[64px] text-[#1C1917] transition-colors dark:bg-[#111317] dark:text-[#EFEBE3]">
+    <div
+      data-shiur-theme={shiur.themeKey}
+      className="min-h-screen bg-[#F8F6F1] pb-[64px] text-[#1C1917] transition-colors dark:bg-[#111317] dark:text-[#EFEBE3]"
+    >
       <Header
         notebookCount={notebookCount}
-        theme={state.theme}
-        onToggleTheme={handleToggleTheme}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
+        onOpenArchive={onOpenArchive}
         onOpenNotebook={() => setNotebookOpen(true)}
         onOpenSlides={handleOpenSlides}
         onOpenSlidesFullscreen={handleOpenSlidesFullscreen}
@@ -553,9 +816,8 @@ export default function App() {
 
       <main>
         <HeroSection
+          shiur={shiur}
           completedCount={state.completedChapters.length}
-          totalChapters={CHAPTERS.length}
-          totalSources={SOURCES.length}
           onJumpToTranscript={() => {
             document.getElementById('transcript')?.scrollIntoView({ behavior: 'smooth' });
           }}
@@ -564,9 +826,10 @@ export default function App() {
           onOpenSlidesOverview={handleOpenSlidesOverview}
         />
 
-        <PolaritiesSection onJumpToTime={handleJumpToTime} />
+        <PolaritiesSection shiur={shiur} onJumpToTime={handleJumpToTime} />
 
         <ChaptersSection
+          shiur={shiur}
           completedChapters={state.completedChapters}
           activeChapterId={activeChapterId}
           onSelectChapter={setActiveChapterId}
@@ -575,16 +838,16 @@ export default function App() {
           onQuickNote={handleQuickNote}
         />
 
-        <SourcesSection onJumpToTime={handleJumpToTime} />
+        <SourcesSection sources={shiur.sources} onJumpToTime={handleJumpToTime} />
 
         <TranscriptSection
+          shiur={shiur}
+          hasAudio={hasAudio}
           bookmarks={state.bookmarks}
           onToggleBookmark={handleToggleBookmark}
           onQuickNote={handleQuickNote}
-          fontSize={state.fontSize}
-          onChangeFontSize={handleChangeFontSize}
-          theme={state.theme}
-          onToggleTheme={handleToggleTheme}
+          fontSize={fontSize}
+          onChangeFontSize={onChangeFontSize}
           targetTime={targetTime}
           onClearTargetTime={handleClearTargetTime}
           isPlaying={isPlaying}
@@ -615,72 +878,84 @@ export default function App() {
         />
       </main>
 
-      {/* Hidden HTML5 streaming audio element */}
-      <audio
-        ref={setAudioRefEl}
-        src={SHIUR_AUDIO_URL}
-        preload="metadata"
-        onPlay={(e) => {
-          setIsPlaying(true);
-          const t = pendingSeek !== null ? pendingSeek : e.currentTarget.currentTime;
-          persistSession({ wasPlaying: true, currentTime: Math.max(0, t) });
-        }}
-        onPlaying={() => {
-          setIsPlaying(true);
-          setIsBuffering(false);
-          setAudioError(null);
-        }}
-        onWaiting={() => setIsBuffering(true)}
-        onCanPlay={() => setIsBuffering(false)}
-        onPause={(e) => {
-          setIsPlaying(false);
-          setIsBuffering(false);
-          const t = pendingSeek !== null ? pendingSeek : e.currentTarget.currentTime;
-          persistSession({ wasPlaying: false, currentTime: Math.max(0, t) });
-        }}
-        onEnded={(e) => {
-          setIsPlaying(false);
-          setIsBuffering(false);
-          persistSession({ wasPlaying: false, currentTime: Math.max(0, e.currentTarget.currentTime) });
-        }}
-        onTimeUpdate={(e) => {
-          if (pendingSeek !== null) return;
-          const t = e.currentTarget.currentTime;
-          setCurrentTime(t);
-          if (Math.abs(t - lastSavedTimeRef.current) >= 1.5) {
-            persistSession({ currentTime: t });
-          }
-        }}
-        onLoadedMetadata={(e) => {
-          setDuration(e.currentTarget.duration || 0);
-          setIsBuffering(false);
-          e.currentTarget.playbackRate = playbackRate;
-        }}
-        onError={() => {
-          setIsPlaying(false);
-          setIsBuffering(false);
-          setAudioError('שגיאה בטעינת קובץ השמע. נסה לרענן את העמוד.');
-        }}
-      />
+      {/* Hidden HTML5 streaming audio element (mounted only when audio exists) */}
+      {hasAudio && shiur.audioUrl && (
+        <audio
+          ref={setAudioRefEl}
+          src={shiur.audioUrl}
+          preload="metadata"
+          onPlay={(e) => {
+            setIsPlaying(true);
+            const t = pendingSeek !== null ? pendingSeek : e.currentTarget.currentTime;
+            persistSession({ wasPlaying: true, currentTime: Math.max(0, t) });
+          }}
+          onPlaying={() => {
+            setIsPlaying(true);
+            setIsBuffering(false);
+            setAudioError(null);
+          }}
+          onWaiting={() => setIsBuffering(true)}
+          onCanPlay={() => setIsBuffering(false)}
+          onPause={(e) => {
+            setIsPlaying(false);
+            setIsBuffering(false);
+            const t = pendingSeek !== null ? pendingSeek : e.currentTarget.currentTime;
+            persistSession({ wasPlaying: false, currentTime: Math.max(0, t) });
+          }}
+          onEnded={(e) => {
+            setIsPlaying(false);
+            setIsBuffering(false);
+            persistSession({
+              wasPlaying: false,
+              currentTime: Math.max(0, e.currentTarget.currentTime),
+            });
+          }}
+          onTimeUpdate={(e) => {
+            if (pendingSeek !== null) return;
+            const t = e.currentTarget.currentTime;
+            setCurrentTime(t);
+            if (Math.abs(t - lastSavedTimeRef.current) >= 1.5) {
+              persistSession({ currentTime: t });
+            }
+          }}
+          onLoadedMetadata={(e) => {
+            setDuration(e.currentTarget.duration || 0);
+            setIsBuffering(false);
+            e.currentTarget.playbackRate = playbackRate;
+          }}
+          onError={() => {
+            setIsPlaying(false);
+            setIsBuffering(false);
+            setAudioError('שגיאה בטעינת קובץ השמע. נסה לרענן את העמוד.');
+          }}
+        />
+      )}
 
       <footer className="border-t border-[#D9D2C4] bg-[#F2EFE8] py-10 dark:border-[#2A2E37] dark:bg-[#161920]">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-6 text-xs text-[#57534E] sm:flex-row sm:items-center lg:px-10 dark:text-[#A8A29E]">
           <div>
             <span className="font-editorial text-sm font-semibold text-[#1C1917] dark:text-[#F4F0E8]">
-              שורש הגאולה
+              שיעור״ם
             </span>
             <span className="mx-2" aria-hidden="true">·</span>
-            <span>מהדורת לימוד לשיעורו של הגאון ר׳ משה שפירא זצ״ל</span>
+            <span>שיעורי הגאון ר׳ משה שפירא זצ״ל</span>
           </div>
           <div className="flex flex-wrap items-center gap-4 sm:gap-6">
             <PWAInstallButton variant="footer" />
-            <a href="#top" className="hover:text-[#1E3A8A] dark:hover:text-[#93C5FD]">
+            <button
+              type="button"
+              onClick={onOpenArchive}
+              className="cursor-pointer hover:text-[var(--accent-text)]"
+            >
+              ארכיון השיעורים
+            </button>
+            <a href="#top" className="hover:text-[var(--accent-text)]">
               חזרה לראש הדף
             </a>
             <button
               type="button"
               onClick={() => setNotebookOpen(true)}
-              className="hover:text-[#1E3A8A] dark:hover:text-[#93C5FD]"
+              className="cursor-pointer hover:text-[var(--accent-text)]"
             >
               מחברת לימוד
             </button>
@@ -689,6 +964,7 @@ export default function App() {
       </footer>
 
       <NotebookDrawer
+        shiur={shiur}
         isOpen={notebookOpen}
         onClose={() => setNotebookOpen(false)}
         completedChapters={state.completedChapters}
@@ -703,7 +979,9 @@ export default function App() {
       />
 
       <AudioPlayerBar
-        label={SHIUR_AUDIO_LABEL}
+        label={shiur.audioLabel}
+        hasAudio={hasAudio}
+        missingAudioHint={shiur.missingAudioHint}
         isPlaying={isPlaying}
         isBuffering={isBuffering}
         currentTime={currentTime}

@@ -7,10 +7,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { BookmarkItem, StudyNote } from '../types';
-import { CHAPTERS } from '../data/shiurContent';
+import { BookmarkItem, ShiurDefinition, StudyNote } from '../types';
 
 interface NotebookDrawerProps {
+  shiur: ShiurDefinition;
   isOpen: boolean;
   onClose: () => void;
   completedChapters: number[];
@@ -25,6 +25,7 @@ interface NotebookDrawerProps {
 }
 
 export function NotebookDrawer({
+  shiur,
   isOpen,
   onClose,
   completedChapters,
@@ -90,9 +91,9 @@ export function NotebookDrawer({
 
   const handleExportMarkdown = () => {
     const lines: string[] = [
-      '# מחברת לימוד — כמעשה ארץ מצרים (הגר"מ שפירא זצ"ל)',
+      `# מחברת לימוד — ${shiur.title} (הגר"מ שפירא זצ"ל)`,
       '',
-      `התקדמות קריאה: ${completedChapters.length} מתוך ${CHAPTERS.length} פרקים`,
+      `התקדמות קריאה: ${completedChapters.length} מתוך ${shiur.chapters.length} פרקים`,
       '',
     ];
 
@@ -117,7 +118,7 @@ export function NotebookDrawer({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'shiur-notebook.md';
+    a.download = `shiur-notebook-${shiur.id}.md`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -145,11 +146,11 @@ export function NotebookDrawer({
               מחברת לימוד
             </h2>
             <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">
-              נשמר מקומית בדפדפן ·{' '}
+              {shiur.shortTitle} ·{' '}
               <span className="font-mono tabular-nums">
-                {completedChapters.length}/{CHAPTERS.length}
+                {completedChapters.length}/{shiur.chapters.length}
               </span>{' '}
-              פרקים נלמדו
+              פרקים
             </p>
           </div>
           <button
@@ -169,7 +170,7 @@ export function NotebookDrawer({
             onClick={() => setActiveTab('notes')}
             className={`border-b-2 px-1 py-3 ml-6 text-sm font-medium transition-colors ${
               activeTab === 'notes'
-                ? 'border-[#1E3A8A] text-[#1E3A8A] dark:border-[#60A5FA] dark:text-[#93C5FD]'
+                ? 'border-[var(--accent-fill)] text-[var(--accent-text)]'
                 : 'border-transparent text-[#57534E] hover:text-[#1C1917] dark:text-[#A8A29E]'
             }`}
           >
@@ -180,7 +181,7 @@ export function NotebookDrawer({
             onClick={() => setActiveTab('bookmarks')}
             className={`border-b-2 px-1 py-3 text-sm font-medium transition-colors ${
               activeTab === 'bookmarks'
-                ? 'border-[#1E3A8A] text-[#1E3A8A] dark:border-[#60A5FA] dark:text-[#93C5FD]'
+                ? 'border-[var(--accent-fill)] text-[var(--accent-text)]'
                 : 'border-transparent text-[#57534E] hover:text-[#1C1917] dark:text-[#A8A29E]'
             }`}
           >
@@ -198,14 +199,14 @@ export function NotebookDrawer({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="כותרת להערה..."
-                  className="h-10 w-full rounded-sm border border-[#D9D2C4] bg-white px-3 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
+                  className="h-10 w-full rounded-sm border border-[#D9D2C4] bg-white px-3 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[var(--accent-fill)] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
                 />
                 <textarea
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
                   placeholder="רשום כאן תובנה, קושיה או סיכום..."
                   rows={3}
-                  className="w-full rounded-sm border border-[#D9D2C4] bg-white p-3 text-sm leading-relaxed text-[#1C1917] placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
+                  className="w-full rounded-sm border border-[#D9D2C4] bg-white p-3 text-sm leading-relaxed text-[#1C1917] placeholder:text-[#78716C] focus:border-[var(--accent-fill)] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
                 />
                 <div className="flex items-center justify-between gap-2">
                   <input
@@ -213,7 +214,7 @@ export function NotebookDrawer({
                     value={timeRef}
                     onChange={(e) => setTimeRef(e.target.value)}
                     placeholder="דקה (אופציונלי, למשל 14:25)"
-                    className="h-9 w-48 rounded-sm border border-[#D9D2C4] bg-white px-2.5 font-mono text-xs text-[#1C1917] placeholder:font-sans placeholder:text-[#78716C] focus:border-[#1E3A8A] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
+                    className="h-9 w-48 rounded-sm border border-[#D9D2C4] bg-white px-2.5 font-mono text-xs text-[#1C1917] placeholder:font-sans placeholder:text-[#78716C] focus:border-[var(--accent-fill)] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
                   />
                   <div className="flex items-center gap-2">
                     {editingId && (
@@ -232,7 +233,7 @@ export function NotebookDrawer({
                     )}
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1 rounded-sm bg-[#1E3A8A] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#172554] dark:bg-[#2B4EA2]"
+                      className="inline-flex items-center gap-1 rounded-sm bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{editingId ? 'עדכן' : 'שמור הערה'}</span>
@@ -243,7 +244,7 @@ export function NotebookDrawer({
 
               {notes.length === 0 ? (
                 <p className="py-6 text-center text-sm text-[#57534E] dark:text-[#A8A29E]">
-                  עדיין לא נרשמו הערות. ניתן להוסיף הערה חדשה למעלה או מתוך כל פרק ושורה בתמליל.
+                  עדיין לא נרשמו הערות לשיעור זה. ניתן להוסיף הערה חדשה למעלה או מתוך כל פרק ושורה בתמליל.
                 </p>
               ) : (
                 <div className="divide-y divide-[#E9E4D9] dark:divide-[#20242C]">
@@ -275,7 +276,7 @@ export function NotebookDrawer({
                               onJumpToTime(note.timeRef!);
                               onClose();
                             }}
-                            className="inline-flex items-center gap-1 font-mono tabular-nums text-[#1E3A8A] hover:underline dark:text-[#93C5FD]"
+                            className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--accent-text)] hover:underline"
                           >
                             <span dir="ltr">{note.timeRef}</span>
                             <ArrowUpLeft className="h-3 w-3" />
@@ -297,7 +298,7 @@ export function NotebookDrawer({
           ) : bookmarks.length === 0 ? (
             <div className="flex flex-col items-center py-12 text-center text-sm text-[#57534E] dark:text-[#A8A29E]">
               <Bookmark className="mb-3 h-6 w-6 opacity-40" aria-hidden="true" />
-              <p>אין סימניות שמורות כרגע.</p>
+              <p>אין סימניות שמורות לשיעור זה כרגע.</p>
               <p className="mt-1 text-xs">
                 לחץ על סמל הסימניה ליד כל שורה בתמליל המלא כדי לשמור אותה כאן.
               </p>
@@ -313,7 +314,7 @@ export function NotebookDrawer({
                         onJumpToTime(bm.time);
                         onClose();
                       }}
-                      className="inline-flex items-center gap-1 font-mono tabular-nums text-[#1E3A8A] hover:underline dark:text-[#93C5FD]"
+                      className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--accent-text)] hover:underline"
                     >
                       <span dir="ltr">{bm.time}</span>
                       <ArrowUpLeft className="h-3 w-3" />
@@ -342,7 +343,7 @@ export function NotebookDrawer({
             type="button"
             onClick={handleExportMarkdown}
             disabled={notes.length === 0 && bookmarks.length === 0}
-            className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-sm border border-[#D9D2C4] bg-white px-4 text-xs font-medium text-[#1C1917] transition-colors hover:border-[#1E3A8A] hover:text-[#1E3A8A] disabled:opacity-40 dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
+            className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-sm border border-[#D9D2C4] bg-white px-4 text-xs font-medium text-[#1C1917] transition-colors hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] disabled:opacity-40 dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             <span>ייצוא מחברת הלימוד (Markdown)</span>
