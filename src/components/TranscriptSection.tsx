@@ -15,6 +15,7 @@ import {
 import { TranscriptEntry } from '../data/transcriptData';
 import { BookmarkItem, ShiurDefinition } from '../types';
 import { SlideDeckPanel, findSlideIndexForSeconds } from './SlideDeckPanel';
+import { CustomSelect } from './CustomSelect';
 
 export type TranscriptViewMode = 'lines' | 'prose' | 'slides';
 
@@ -339,21 +340,22 @@ export function TranscriptSection({
             {/* Chapter select, mode toggle, and font size */}
             <div className="flex flex-wrap items-center gap-2">
               {viewMode !== 'slides' && (
-                <select
-                  value={chapterFilter}
-                  onChange={(e) =>
-                    setChapterFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))
+                <CustomSelect
+                  heightClass="h-10"
+                  className="max-w-[200px] sm:max-w-[220px]"
+                  value={String(chapterFilter)}
+                  onChange={(val) =>
+                    setChapterFilter(val === 'all' ? 'all' : Number(val))
                   }
-                  aria-label="סינון לפי פרק"
-                  className="h-10 rounded-sm border border-[#D9D2C4] bg-white px-3 text-xs font-medium text-[#1C1917] focus:border-[var(--accent-fill)] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
-                >
-                  <option value="all">כל הפרקים</option>
-                  {chapters.map((ch) => (
-                    <option key={ch.id} value={ch.id}>
-                      {ch.number}. {ch.title}
-                    </option>
-                  ))}
-                </select>
+                  ariaLabel="סינון לפי פרק"
+                  options={[
+                    { value: 'all', label: 'כל הפרקים' },
+                    ...chapters.map((ch) => ({
+                      value: String(ch.id),
+                      label: `${ch.number}. ${ch.title}`,
+                    })),
+                  ]}
+                />
               )}
 
               <div

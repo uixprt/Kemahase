@@ -20,6 +20,7 @@ import {
 } from '../data/shiurim';
 import { ShiurDefinition } from '../types';
 import { BrandMark } from './BrandMark';
+import { CustomSelect } from './CustomSelect';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface ArchivePageProps {
@@ -377,72 +378,57 @@ export function ArchivePage({
             </div>
 
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:shrink-0">
-              <select
+              <CustomSelect
                 value={selectedChumash}
-                onChange={(e) => setSelectedChumash(e.target.value)}
-                aria-label="סינון לפי חומש"
-                className="h-11 rounded-sm border border-[#D9D2C4] bg-white px-3 text-xs font-medium text-[#1C1917] focus:border-[var(--accent-fill)] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
-              >
-                <option value="all">כל החומשים</option>
-                {chumashim.map((c) => (
-                  <option key={c} value={c}>
-                    חומש {c}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedChumash}
+                ariaLabel="סינון לפי חומש"
+                options={[
+                  { value: 'all', label: 'כל החומשים' },
+                  ...chumashim.map((c) => ({ value: c, label: `חומש ${c}` })),
+                ]}
+              />
 
-              <select
+              <CustomSelect
                 value={selectedYear}
-                onChange={(e) => setSelectedYear(e.target.value)}
-                aria-label="סינון לפי שנה"
-                className="h-11 rounded-sm border border-[#D9D2C4] bg-white px-3 text-xs font-medium text-[#1C1917] focus:border-[var(--accent-fill)] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
-              >
-                <option value="all">כל השנים</option>
-                {years.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedYear}
+                ariaLabel="סינון לפי שנה"
+                options={[
+                  { value: 'all', label: 'כל השנים' },
+                  ...years.map((y) => ({ value: y, label: y })),
+                ]}
+              />
 
-              <select
+              <CustomSelect
                 value={selectedTopic}
-                onChange={(e) => setSelectedTopic(e.target.value)}
-                aria-label="סינון לפי נושא"
-                className="h-11 rounded-sm border border-[#D9D2C4] bg-white px-3 text-xs font-medium text-[#1C1917] focus:border-[var(--accent-fill)] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
-              >
-                <option value="all">כל הנושאים</option>
-                {topics.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedTopic}
+                ariaLabel="סינון לפי נושא"
+                options={[
+                  { value: 'all', label: 'כל הנושאים' },
+                  ...topics.map((t) => ({ value: t, label: t })),
+                ]}
+              />
 
-              <select
+              <CustomSelect
                 value={selectedSource}
-                onChange={(e) => setSelectedSource(e.target.value)}
-                aria-label="סינון לפי מקור"
-                className="h-11 rounded-sm border border-[#D9D2C4] bg-white px-3 text-xs font-medium text-[#1C1917] focus:border-[var(--accent-fill)] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
-              >
-                <option value="all">כל המקורות</option>
-                {sourceTags.map((src) => (
-                  <option key={src} value={src}>
-                    {src}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedSource}
+                ariaLabel="סינון לפי מקור"
+                options={[
+                  { value: 'all', label: 'כל המקורות' },
+                  ...sourceTags.map((src) => ({ value: src, label: src })),
+                ]}
+              />
 
-              <select
+              <CustomSelect
                 value={sortMode}
-                onChange={(e) => setSortMode(e.target.value as SortMode)}
-                aria-label="מיון תוצאות"
-                className="col-span-2 h-11 rounded-sm border border-[#D9D2C4] bg-white px-3 text-xs font-medium text-[#1C1917] focus:border-[var(--accent-fill)] focus:outline-none sm:col-span-1 dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
-              >
-                <option value="newest">חדש ביותר</option>
-                <option value="oldest">ישן ביותר</option>
-                <option value="duration">משך השיעור</option>
-              </select>
+                onChange={(val) => setSortMode(val as SortMode)}
+                ariaLabel="מיון תוצאות"
+                className="col-span-2 sm:col-span-1"
+                options={[
+                  { value: 'newest', label: 'חדש ביותר' },
+                  { value: 'oldest', label: 'ישן ביותר' },
+                  { value: 'duration', label: 'משך השיעור' },
+                ]}
+              />
             </div>
           </div>
 
