@@ -3,9 +3,7 @@ import {
   ArrowUpLeft,
   Bookmark,
   Download,
-  Moon,
   Plus,
-  Sun,
   Trash2,
   X,
 } from 'lucide-react';
@@ -18,8 +16,6 @@ interface NotebookDrawerProps {
   completedChapters: number[];
   bookmarks: BookmarkItem[];
   notes: StudyNote[];
-  theme: 'light' | 'dark';
-  onToggleTheme: () => void;
   onRemoveBookmark: (id: string) => void;
   onSaveNote: (note: { id?: string; title: string; body: string; timeRef?: string }) => void;
   onDeleteNote: (id: string) => void;
@@ -34,8 +30,6 @@ export function NotebookDrawer({
   completedChapters,
   bookmarks,
   notes,
-  theme,
-  onToggleTheme,
   onRemoveBookmark,
   onSaveNote,
   onDeleteNote,
@@ -158,24 +152,14 @@ export function NotebookDrawer({
               פרקים נלמדו
             </p>
           </div>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={theme === 'light' ? 'עבור למצב כהה' : 'עבור למצב בהיר'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-[#57534E] hover:bg-[#E9E4D9] dark:text-[#A8A29E] dark:hover:bg-[#20242C]"
-            >
-              {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="סגור"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-[#57534E] hover:bg-[#E9E4D9] dark:text-[#A8A29E] dark:hover:bg-[#20242C]"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="סגור"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-[#57534E] hover:bg-[#E9E4D9] dark:text-[#A8A29E] dark:hover:bg-[#20242C]"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
         {/* Tabs */}

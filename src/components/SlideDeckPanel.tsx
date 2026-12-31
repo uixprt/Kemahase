@@ -108,10 +108,17 @@ export function SlideDeckPanel({
 
   const currentAudioSlide = useMemo(() => findSlideForSeconds(currentTime), [currentTime]);
   const isPlayingThisSlide = isPlaying && currentAudioSlide.id === slide.id;
-  const activeTranscriptEntry = useMemo(
-    () => (activeEntryId ? TRANSCRIPT_ENTRIES.find((e) => e.id === activeEntryId) ?? null : null),
-    [activeEntryId]
-  );
+  const activeTranscriptWindow = useMemo(() => {
+    if (!activeEntryId) return [];
+    const idx = TRANSCRIPT_ENTRIES.findIndex((e) => e.id === activeEntryId);
+    if (idx < 0) return [];
+    const start = Math.max(0, idx - 2);
+    const end = Math.min(TRANSCRIPT_ENTRIES.length, idx + 3);
+    return TRANSCRIPT_ENTRIES.slice(start, end).map((entry) => ({
+      entry,
+      isActive: entry.id === activeEntryId,
+    }));
+  }, [activeEntryId]);
 
   const goToSlide = useCallback(
     (idx: number) => {
@@ -239,24 +246,12 @@ export function SlideDeckPanel({
     return nearest ? [nearest] : [];
   }, [slide.seconds, nextSlide]);
 
-  const handleToggleFullscreen = async () => {
-    if (fallbackFullscreen) {
-      setFallbackFullscreen(false);
-      return;
+  const handleToggleFullscreen = () => {
+    if (isFullscreen && document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+      setIsFullscreen(false);
     }
-    const el = viewerRef.current;
-    if (!el) return;
-    try {
-      if (document.fullscreenElement === el) {
-        await document.exitFullscreen();
-      } else if (el.requestFullscreen) {
-        await el.requestFullscreen();
-      } else {
-        setFallbackFullscreen(true);
-      }
-    } catch {
-      setFallbackFullscreen(true);
-    }
+    setFallbackFullscreen((prev) => !prev);
   };
 
   const handleCopy = (entry: TranscriptEntry) => {
@@ -491,24 +486,54 @@ export function SlideDeckPanel({
               {/* 16:9 Slide Canvas */}
               <SlideCanvas slide={slide} totalSlides={SHIUR_SLIDES.length} />
 
-              {/* Active Live Transcript Line (shown during playback between slide and slide rail) */}
-              {isPlaying && activeTranscriptEntry && (
+              {/* Active Live Transcript Window: 2 lines before + active line + 2 lines after */}
+              {(isPlaying || currentTime > 0) && activeTranscriptWindow.length > 0 && (
                 <div
                   role="region"
-                  aria-label="שורת התמליל המושמעת כעת"
+                  aria-label="שורות התמליל סביב הנקודה המושמעת"
                   aria-live="polite"
-                  className="flex items-start gap-3 border border-[#D9D2C4] bg-[#FCFBF8] px-3.5 py-3 sm:items-center sm:px-5 dark:border-[#282F3D] dark:bg-[#151923]"
+                  className="divide-y divide-[#ECE7DC]/80 border border-[#D9D2C4] bg-[#FCFBF8] dark:divide-[#202633] dark:border-[#282F3D] dark:bg-[#151923]"
                 >
-                  <span
-                    className="mt-0.5 inline-flex shrink-0 items-center font-mono text-xs font-medium tabular-nums text-[#1E3A8A] [unicode-bidi:isolate] sm:mt-0 dark:text-[#93C5FD]"
-                    dir="ltr"
-                  >
-                    {activeTranscriptEntry.time}
-                  </span>
-                  <span className="mt-1.5 h-3.5 w-px shrink-0 bg-[#D9D2C4] sm:mt-0 dark:bg-[#2F3747]" aria-hidden="true" />
-                  <p className="font-editorial min-w-0 flex-1 text-[15px] leading-relaxed text-[#1C1917] sm:text-base dark:text-[#F3EFE6]">
-                    {activeTranscriptEntry.text}
-                  </p>
+                  {activeTranscriptWindow.map(({ entry, isActive }) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => handlePlayTranscriptEntry(entry)}
+                      className={`flex w-full cursor-pointer items-baseline gap-2.5 px-3 text-right transition-colors sm:gap-3 sm:px-5 ${
+                        isActive
+                          ? 'bg-[#1E3A8A]/[0.07] py-2 dark:bg-[#60A5FA]/[0.12]'
+                          : 'py-1.5 hover:bg-[#F3EFE6]/70 dark:hover:bg-[#1B202C]'
+                      }`}
+                    >
+                      <span
+                        className={`inline-flex w-[52px] shrink-0 items-center font-mono tabular-nums [unicode-bidi:isolate] ${
+                          isActive
+                            ? 'text-xs font-semibold text-[#1E3A8A] dark:text-[#93C5FD]'
+                            : 'text-[11px] text-[#9A948B] dark:text-[#6B7280]'
+                        }`}
+                        dir="ltr"
+                      >
+                        {entry.time}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`h-3 w-px shrink-0 self-center ${
+                          isActive
+                            ? 'bg-[#1E3A8A]/45 dark:bg-[#93C5FD]/45'
+                            : 'bg-[#E2DCD0] dark:bg-[#272D3B]'
+                        }`}
+                      />
+                      <span
+                        className={`font-editorial min-w-0 flex-1 leading-snug ${
+                          isActive
+                            ? 'text-[15px] font-medium text-[#1C1917] sm:text-base dark:text-[#F4F0E8]'
+                            : 'text-[13px] text-[#78716C] sm:text-[14px] dark:text-[#8B929E]'
+                        }`}
+                      >
+                        {entry.text}
+                      </span>
+                    </button>
+                  ))}
                 </div>
               )}
 

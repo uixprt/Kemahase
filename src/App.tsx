@@ -542,6 +542,8 @@ export default function App() {
     <div className="min-h-screen bg-[#F8F6F1] pb-[64px] text-[#1C1917] transition-colors dark:bg-[#111317] dark:text-[#EFEBE3]">
       <Header
         notebookCount={notebookCount}
+        theme={state.theme}
+        onToggleTheme={handleToggleTheme}
         onOpenNotebook={() => setNotebookOpen(true)}
         onOpenSlides={handleOpenSlides}
         onOpenSlidesFullscreen={handleOpenSlidesFullscreen}
@@ -690,8 +692,6 @@ export default function App() {
         completedChapters={state.completedChapters}
         bookmarks={state.bookmarks}
         notes={state.notes}
-        theme={state.theme}
-        onToggleTheme={handleToggleTheme}
         onRemoveBookmark={handleRemoveBookmark}
         onSaveNote={handleSaveNote}
         onDeleteNote={handleDeleteNote}

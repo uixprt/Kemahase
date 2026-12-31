@@ -1,8 +1,10 @@
-import { LayoutGrid, Maximize2, Menu, Presentation, X } from 'lucide-react';
+import { LayoutGrid, Maximize2, Menu, Moon, Presentation, Sun, X } from 'lucide-react';
 import { useState } from 'react';
 
 interface HeaderProps {
   notebookCount: number;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   onOpenNotebook: () => void;
   onOpenSlides: () => void;
   onOpenSlidesFullscreen: () => void;
@@ -18,6 +20,8 @@ const NAV_LINKS = [
 
 export function Header({
   notebookCount,
+  theme,
+  onToggleTheme,
   onOpenNotebook,
   onOpenSlides,
   onOpenSlidesFullscreen,
@@ -36,10 +40,10 @@ export function Header({
           שורש הגאולה
         </a>
 
-        {/* Zone 2: 5 single-line text nav links */}
+        {/* Zone 2: 4 single-line text nav links */}
         <nav
           aria-label="ניווט ראשי"
-          className="hidden items-center gap-6 text-sm font-medium text-[#57534E] md:flex dark:text-[#B4B0A8]"
+          className="hidden items-center gap-4 text-sm font-medium text-[#57534E] md:flex lg:gap-6 dark:text-[#B4B0A8]"
         >
           {NAV_LINKS.map((link) => (
             <a
@@ -104,6 +108,26 @@ export function Header({
 
           <button
             type="button"
+            onClick={onToggleTheme}
+            aria-label={theme === 'light' ? 'עבור למצב קריאה כהה' : 'עבור למצב קריאה בהיר'}
+            title={theme === 'light' ? 'מצב קריאה כהה' : 'מצב קריאה בהיר'}
+            className="hidden h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-sm border border-[#D9D2C4] bg-white px-2.5 text-xs font-medium text-[#44403C] transition-colors hover:border-[#1E3A8A] hover:text-[#1E3A8A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E3A8A] md:inline-flex lg:px-3 dark:border-[#2E3442] dark:bg-[#181C23] dark:text-[#D5D0C6] dark:hover:border-[#93C5FD] dark:hover:text-[#F4F0E8]"
+          >
+            {theme === 'light' ? (
+              <>
+                <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden lg:inline">כהה</span>
+              </>
+            ) : (
+              <>
+                <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden lg:inline">בהיר</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label={mobileMenuOpen ? 'סגור תפריט ניווט' : 'פתח תפריט ניווט'}
             aria-expanded={mobileMenuOpen}
@@ -120,6 +144,21 @@ export function Header({
           className="border-t border-[#D9D2C4] bg-[#F8F6F1] px-6 py-4 md:hidden dark:border-[#2A2E37] dark:bg-[#111317]"
         >
           <div className="flex flex-col gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                onToggleTheme();
+                setMobileMenuOpen(false);
+              }}
+              className="flex min-h-[44px] w-full cursor-pointer items-center justify-between border-b border-[#D9D2C4] text-right text-sm font-medium text-[#1E3A8A] dark:border-[#2A2E37] dark:text-[#93C5FD]"
+            >
+              <span>{theme === 'light' ? 'מצב קריאה כהה' : 'מצב קריאה בהיר'}</span>
+              {theme === 'light' ? (
+                <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+            </button>
             {NAV_LINKS.map((link) => (
               <a
                 key={link.href}
