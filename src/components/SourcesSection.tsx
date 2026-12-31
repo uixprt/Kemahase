@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpLeft, Search } from 'lucide-react';
+import { ArrowUpLeft, ChevronDown, Search } from 'lucide-react';
 import { SourceItem } from '../data/shiurContent';
 
 interface SourcesSectionProps {
@@ -19,6 +19,7 @@ const FILTER_OPTIONS: { value: CategoryFilter; label: string }[] = [
 export function SourcesSection({ sources, onJumpToTime }: SourcesSectionProps) {
   const [filter, setFilter] = useState<CategoryFilter>('all');
   const [query, setQuery] = useState('');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const filteredSources = useMemo(() => {
     const q = query.trim();
@@ -28,7 +29,8 @@ export function SourcesSection({ sources, onJumpToTime }: SourcesSectionProps) {
       return (
         item.title.includes(q) ||
         item.citation.includes(q) ||
-        item.context.includes(q)
+        item.context.includes(q) ||
+        (item.excerpt ? item.excerpt.includes(q) : false)
       );
     });
   }, [sources, filter, query]);
@@ -98,38 +100,65 @@ export function SourcesSection({ sources, onJumpToTime }: SourcesSectionProps) {
           </div>
         ) : (
           <div className="mt-2 divide-y divide-[#D9D2C4] dark:divide-[#2A2E37]">
-            {filteredSources.map((src) => (
-              <div
-                key={src.id}
-                className="grid grid-cols-1 items-baseline gap-3 py-5 transition-colors hover:bg-[#F8F6F1]/55 md:grid-cols-12 md:gap-6 md:px-3 dark:hover:bg-[#1C2029]"
-              >
-                <div className="md:col-span-4">
-                  <div className="text-[11px] font-medium text-[#78716C] dark:text-[#A8A29E]">
-                    <span>{src.categoryLabel}</span>
-                    <span className="mx-1.5" aria-hidden="true">·</span>
-                    <span>{src.citation}</span>
+            {filteredSources.map((src) => {
+              const isExpanded = expandedId === src.id;
+              return (
+                <div
+                  key={src.id}
+                  className="py-5 transition-colors hover:bg-[#F8F6F1]/55 md:px-3 dark:hover:bg-[#1C2029]"
+                >
+                  <div className="grid grid-cols-1 items-baseline gap-3 md:grid-cols-12 md:gap-6">
+                    <div className="md:col-span-4">
+                      <div className="text-[11px] font-medium text-[#78716C] dark:text-[#A8A29E]">
+                        <span>{src.categoryLabel}</span>
+                        <span className="mx-1.5" aria-hidden="true">·</span>
+                        <span>{src.citation}</span>
+                      </div>
+                      <h3 className="font-editorial mt-1 text-lg font-semibold text-[#1C1917] dark:text-[#F4F0E8]">
+                        {src.title}
+                      </h3>
+                    </div>
+
+                    <div className="md:col-span-6">
+                      <p className="text-sm leading-relaxed text-[#44403C] dark:text-[#CFCBC2]">
+                        {src.context}
+                      </p>
+                      {src.excerpt && (
+                        <button
+                          type="button"
+                          onClick={() => setExpandedId(isExpanded ? null : src.id)}
+                          aria-expanded={isExpanded}
+                          className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-text)] underline-offset-4 hover:underline"
+                        >
+                          <span>{isExpanded ? 'הסתר לשון המקור' : 'הצג לשון המקור'}</span>
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex md:col-span-2 md:justify-end">
+                      <button
+                        type="button"
+                        onClick={() => onJumpToTime(src.time)}
+                        className="inline-flex items-center gap-1 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--accent-text)] underline-offset-4 hover:underline"
+                      >
+                        <span dir="ltr">{src.time}</span>
+                        <ArrowUpLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                  <h3 className="font-editorial mt-1 text-lg font-semibold text-[#1C1917] dark:text-[#F4F0E8]">
-                    {src.title}
-                  </h3>
-                </div>
 
-                <p className="text-sm leading-relaxed text-[#44403C] md:col-span-6 dark:text-[#CFCBC2]">
-                  {src.context}
-                </p>
-
-                <div className="flex md:col-span-2 md:justify-end">
-                  <button
-                    type="button"
-                    onClick={() => onJumpToTime(src.time)}
-                    className="inline-flex items-center gap-1 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--accent-text)] underline-offset-4 hover:underline"
-                  >
-                    <span dir="ltr">{src.time}</span>
-                    <ArrowUpLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                  {src.excerpt && isExpanded && (
+                    <blockquote className="mt-4 border-r-2 border-[var(--accent-border)] bg-[#F8F6F1]/85 px-4 py-3 font-editorial text-sm leading-relaxed text-[#292524] md:mr-4 dark:bg-[#111317]/80 dark:text-[#E7E5E4]">
+                      {src.excerpt}
+                    </blockquote>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

@@ -53,6 +53,7 @@ export interface SourceItem {
   title: string;
   citation: string;
   context: string;
+  excerpt?: string;
   time: string;
 }
 

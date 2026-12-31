@@ -17,6 +17,8 @@
   --color-lapis-light: #3b5998;
   --color-cypress: #14534e;
   --color-cypress-deep: #0d3b37;
+  --color-burgundy: #6d213c;
+  --color-burgundy-deep: #52172c;
 }
 
 :root,
@@ -77,6 +79,34 @@
   --accent-surface: rgba(16, 44, 42, 0.88);
   --accent-mark-bg: rgba(94, 234, 212, 0.24);
   --accent-flash-bg: rgba(94, 234, 212, 0.22);
+}
+
+[data-shiur-theme="burgundy"] {
+  --accent-primary: #6d213c;
+  --accent-hover: #52172c;
+  --accent-text: #6d213c;
+  --accent-text-strong: #56182e;
+  --accent-fill: #6d213c;
+  --accent-border: rgba(109, 33, 60, 0.45);
+  --accent-soft: rgba(109, 33, 60, 0.08);
+  --accent-soft-strong: rgba(109, 33, 60, 0.14);
+  --accent-surface: rgba(247, 238, 241, 0.92);
+  --accent-mark-bg: rgba(109, 33, 60, 0.15);
+  --accent-flash-bg: rgba(109, 33, 60, 0.17);
+}
+
+.dark [data-shiur-theme="burgundy"] {
+  --accent-primary: #8f3051;
+  --accent-hover: #a63a60;
+  --accent-text: #f0a6be;
+  --accent-text-strong: #f8cad9;
+  --accent-fill: #e88aa8;
+  --accent-border: rgba(232, 138, 168, 0.45);
+  --accent-soft: rgba(232, 138, 168, 0.12);
+  --accent-soft-strong: rgba(232, 138, 168, 0.2);
+  --accent-surface: rgba(46, 20, 30, 0.88);
+  --accent-mark-bg: rgba(240, 166, 190, 0.24);
+  --accent-flash-bg: rgba(232, 138, 168, 0.22);
 }
 
 html {

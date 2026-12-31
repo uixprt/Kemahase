@@ -923,10 +923,21 @@ function ShiurStudyView({
             setIsBuffering(false);
             e.currentTarget.playbackRate = playbackRate;
           }}
-          onError={() => {
+          onError={(e) => {
             setIsPlaying(false);
             setIsBuffering(false);
-            setAudioError('שגיאה בטעינת קובץ השמע. נסה לרענן את העמוד.');
+            const mediaErr = e.currentTarget.error;
+            const isOpus = /\.opus(\?|$)/i.test(shiur.audioUrl ?? '');
+            if (
+              mediaErr?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED &&
+              isOpus
+            ) {
+              setAudioError(
+                'הדפדפן אינו תומך בניגון קובץ OPUS זה. נסה לפתוח ב-Chrome / Firefox / Edge או להמיר ל-MP3.'
+              );
+            } else {
+              setAudioError('שגיאה בטעינת קובץ השמע. נסה לרענן את העמוד.');
+            }
           }}
         />
       )}

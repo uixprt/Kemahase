@@ -3,7 +3,7 @@ import { TranscriptEntry } from './data/transcriptData';
 import { ShiurSlide } from './data/slidesData';
 import { SlideBackground } from './data/slideBackgrounds';
 
-export type ShiurThemeKey = 'lapis' | 'cypress';
+export type ShiurThemeKey = 'lapis' | 'cypress' | 'burgundy';
 
 export interface BookmarkItem {
   id: string;

@@ -1,9 +1,11 @@
 import { ShiurDefinition } from '../../types';
+import { SHEMOT_5760_SHIUR } from './shemot5760';
 import { PINCHAS_5745_SHIUR } from './pinchas5745';
 import { SHEMOT_5755_SHIUR } from './shemot5755';
 
 /** All shiurim ordered newest first */
 export const SHIURIM: ShiurDefinition[] = [
+  SHEMOT_5760_SHIUR,
   PINCHAS_5745_SHIUR,
   SHEMOT_5755_SHIUR,
 ];
