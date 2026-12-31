@@ -25,6 +25,8 @@ import { SlideCanvas } from './SlideCanvas';
 interface SlideDeckPanelProps {
   activeSlideIndex: number;
   onSelectSlideIndex: (index: number) => void;
+  syncWithAudio: boolean;
+  onChangeSyncWithAudio: (next: boolean) => void;
   currentTime: number;
   isBuffering: boolean;
   duration: number;
@@ -67,6 +69,8 @@ const FONT_SIZE_CLASSES: Record<'sm' | 'base' | 'lg' | 'xl', string> = {
 export function SlideDeckPanel({
   activeSlideIndex,
   onSelectSlideIndex,
+  syncWithAudio,
+  onChangeSyncWithAudio,
   currentTime,
   isBuffering,
   duration,
@@ -87,7 +91,6 @@ export function SlideDeckPanel({
   slideLaunchRequest,
   onClearSlideLaunchRequest,
 }: SlideDeckPanelProps) {
-  const [syncWithAudio, setSyncWithAudio] = useState(true);
   const [showOverview, setShowOverview] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fallbackFullscreen, setFallbackFullscreen] = useState(false);
@@ -276,7 +279,7 @@ export function SlideDeckPanel({
 
   const handleToggleSync = () => {
     const next = !syncWithAudio;
-    setSyncWithAudio(next);
+    onChangeSyncWithAudio(next);
     if (next) {
       ignoreAudioSyncUntilRef.current = 0;
       prevCurrentTimeRef.current = currentTime;

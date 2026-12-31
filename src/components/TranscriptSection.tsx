@@ -48,6 +48,10 @@ interface TranscriptSectionProps {
   onCycleSpeed: () => void;
   onPlaySeconds: (seconds: number) => void;
   onTogglePause: () => void;
+  activeSlideIndex: number;
+  onSelectSlideIndex: (index: number) => void;
+  syncWithAudio: boolean;
+  onChangeSyncWithAudio: (next: boolean) => void;
   slideLaunchRequest?: { mode: 'fullscreen' | 'overview'; id: number } | null;
   onClearSlideLaunchRequest?: () => void;
 }
@@ -105,12 +109,15 @@ export function TranscriptSection({
   onCycleSpeed,
   onPlaySeconds,
   onTogglePause,
+  activeSlideIndex,
+  onSelectSlideIndex,
+  syncWithAudio,
+  onChangeSyncWithAudio,
   slideLaunchRequest,
   onClearSlideLaunchRequest,
 }: TranscriptSectionProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [chapterFilter, setChapterFilter] = useState<number | 'all'>('all');
-  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const [flashedId, setFlashedId] = useState<string | null>(null);
@@ -170,7 +177,7 @@ export function TranscriptSection({
     if (viewMode === 'slides') {
       const targetSlide = findSlideForSeconds(found.seconds);
       const idx = SHIUR_SLIDES.findIndex((s) => s.id === targetSlide.id);
-      if (idx >= 0) setActiveSlideIndex(idx);
+      if (idx >= 0) onSelectSlideIndex(idx);
       onClearTargetTime();
       return;
     }
@@ -186,7 +193,7 @@ export function TranscriptSection({
     }, 120);
 
     return () => window.clearTimeout(timer);
-  }, [targetTime, onClearTargetTime, viewMode]);
+  }, [targetTime, onClearTargetTime, viewMode, onSelectSlideIndex]);
 
   // Smoothly auto-scroll transcript to keep active playing line visible
   useEffect(() => {
@@ -434,7 +441,9 @@ export function TranscriptSection({
         {viewMode === 'slides' ? (
           <SlideDeckPanel
             activeSlideIndex={activeSlideIndex}
-            onSelectSlideIndex={setActiveSlideIndex}
+            onSelectSlideIndex={onSelectSlideIndex}
+            syncWithAudio={syncWithAudio}
+            onChangeSyncWithAudio={onChangeSyncWithAudio}
             currentTime={currentTime}
             isBuffering={isBuffering}
             duration={duration}
@@ -503,7 +512,7 @@ export function TranscriptSection({
                         type="button"
                         onClick={() => {
                           const target = SHIUR_SLIDES[slideMarker.slideIndex];
-                          setActiveSlideIndex(slideMarker.slideIndex);
+                          onSelectSlideIndex(slideMarker.slideIndex);
                           if (target) {
                             if (isPlaying) {
                               onPlaySeconds(target.seconds);
