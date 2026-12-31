@@ -70,7 +70,7 @@ export function SourcesSection({ sources, onJumpToTime }: SourcesSectionProps) {
             <div
               role="group"
               aria-label="סינון לפי סוג מקור"
-              className="inline-flex items-center gap-1 overflow-x-auto rounded-sm border border-[#D9D2C4] bg-[#F8F6F1] p-1 dark:border-[#2A2E37] dark:bg-[#111317]"
+              className="flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-sm border border-[#D9D2C4] bg-[#F8F6F1] p-1 sm:inline-flex sm:w-auto dark:border-[#2A2E37] dark:bg-[#111317]"
             >
               {FILTER_OPTIONS.map((opt) => {
                 const active = filter === opt.value;

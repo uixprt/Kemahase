@@ -86,15 +86,15 @@ export function HeroSection({
               <div
                 role="group"
                 aria-label="פתיחת מצגת השיעור"
-                className="inline-flex min-h-[44px] items-stretch overflow-hidden rounded-sm bg-[var(--accent-primary)] text-white"
+                className="inline-flex min-h-[44px] max-w-full items-stretch overflow-hidden rounded-sm bg-[var(--accent-primary)] text-white"
               >
                 <button
                   type="button"
                   onClick={onOpenSlides}
-                  className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap px-4 py-2.5 text-sm font-medium transition-colors hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:px-5"
+                  className="inline-flex min-w-0 cursor-pointer items-center gap-2 whitespace-nowrap px-3.5 py-2.5 text-sm font-medium transition-colors hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:px-5"
                 >
                   <Presentation className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>פתח מצגת השיעור ({shiur.slides.length} שקפים)</span>
+                  <span className="truncate">פתח מצגת השיעור ({shiur.slides.length} שקפים)</span>
                 </button>
 
                 <button
@@ -102,7 +102,7 @@ export function HeroSection({
                   onClick={onOpenSlidesOverview}
                   aria-label="פתח תצוגת שקופיות מרובות"
                   title="שקופיות מרובות"
-                  className="inline-flex w-10 cursor-pointer items-center justify-center border-r border-white/20 transition-colors hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:w-11"
+                  className="inline-flex w-10 shrink-0 cursor-pointer items-center justify-center border-r border-white/20 transition-colors hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:w-11"
                 >
                   <LayoutGrid className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -112,7 +112,7 @@ export function HeroSection({
                   onClick={onOpenSlidesFullscreen}
                   aria-label="פתח מצגת במסך מלא"
                   title="מסך מלא"
-                  className="inline-flex w-10 cursor-pointer items-center justify-center border-r border-white/20 transition-colors hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:w-11"
+                  className="inline-flex w-10 shrink-0 cursor-pointer items-center justify-center border-r border-white/20 transition-colors hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:w-11"
                 >
                   <Maximize2 className="h-4 w-4" aria-hidden="true" />
                 </button>

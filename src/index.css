@@ -157,9 +157,13 @@ html {
   }
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   font-family: var(--font-sans);
-  overflow-x: hidden;
 }
 
 h1,

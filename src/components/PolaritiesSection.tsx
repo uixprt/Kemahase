@@ -26,8 +26,8 @@ export function PolaritiesSection({ shiur, onJumpToTime }: PolaritiesSectionProp
       className="border-b border-[#D9D2C4] bg-[#F2EFE8] py-16 dark:border-[#2A2E37] dark:bg-[#161920] lg:py-24"
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-10">
-        <div className="flex flex-col justify-between gap-6 border-b border-[#D9D2C4] pb-8 md:flex-row md:items-end dark:border-[#2A2E37]">
-          <div className="max-w-2xl">
+        <div className="flex flex-col justify-between gap-6 border-b border-[#D9D2C4] pb-8 lg:flex-row lg:items-end dark:border-[#2A2E37]">
+          <div className="min-w-0 max-w-2xl">
             <p className="text-xs font-medium text-[var(--accent-text)]">
               {shiur.polaritiesEyebrow}
             </p>
@@ -39,11 +39,11 @@ export function PolaritiesSection({ shiur, onJumpToTime }: PolaritiesSectionProp
             </p>
           </div>
 
-          {/* Interactive segmented filter control */}
+          {/* Interactive segmented filter control — clean stacked/grid layout on mobile/tablet, compact strip on desktop */}
           <div
             role="tablist"
             aria-label="בחירת יסוד לעיון"
-            className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-[#D9D2C4] bg-[#F8F6F1] p-1 dark:border-[#2A2E37] dark:bg-[#111317]"
+            className="grid w-full max-w-full grid-cols-1 gap-1 rounded-sm border border-[#D9D2C4] bg-[#F8F6F1] p-1 sm:grid-cols-3 lg:inline-flex lg:w-auto lg:shrink-0 lg:flex-nowrap lg:items-center dark:border-[#2A2E37] dark:bg-[#111317]"
           >
             {axes.map((axis) => {
               const isSelected = axis.id === activeAxis.id;
@@ -54,7 +54,7 @@ export function PolaritiesSection({ shiur, onJumpToTime }: PolaritiesSectionProp
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => setSelectedId(axis.id)}
-                  className={`whitespace-nowrap shrink-0 rounded-sm px-4 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] sm:text-sm ${
+                  className={`min-w-0 cursor-pointer rounded-sm px-3.5 py-2.5 text-center text-xs font-medium leading-snug transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] sm:py-2 sm:text-sm lg:shrink-0 lg:whitespace-nowrap lg:px-4 ${
                     isSelected
                       ? 'bg-[var(--accent-primary)] text-white'
                       : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#B4B0A8] dark:hover:text-[#F4F0E8]'
@@ -68,7 +68,7 @@ export function PolaritiesSection({ shiur, onJumpToTime }: PolaritiesSectionProp
         </div>
 
         {/* Comparison Matrix Table (clean hairlines, zero pill clutter) */}
-        <div className="mt-8 overflow-x-auto">
+        <div className="mt-8 w-full max-w-full overflow-x-auto">
           <table className="w-full min-w-[680px] border-collapse text-right">
             <thead>
               <tr className="border-b border-[#1C1917]/20 text-xs font-semibold text-[#57534E] dark:border-[#EFEBE3]/20 dark:text-[#A8A29E]">
