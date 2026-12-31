@@ -1,0 +1,2274 @@
+diff --git a/packages/select/README.md b/packages/select/README.md
+new file mode 100644
+index 0000000..374b445
+--- /dev/null
++++ b/packages/select/README.md
+@@ -0,0 +1,95 @@
++# `@busmap/select`
++
++`MultiSelect.renderTrigger` replaces its trigger button. Forward the supplied
++button props, including `ref`, ARIA attributes, and event handlers, to the
++actual button. Override `className` or `style` after spreading to customize
++appearance. Without this prop, the default trigger is unchanged.
++
++Accessible select controls for workspace consumers. The package owns the
++trigger, floating listbox, and `Field`; it re-exports `useResponsiveSelects`
++from `@busmap/design-system`. It depends on that package for theme tokens, so
++render selects under its `<Theme>` component.
++
++Import `Select`, `Field`, and the re-exported `useResponsiveSelects` from
++`@busmap/select`. Pass `renderCompactIcon` to enable the responsive compact
++trigger, and pass `portalRoot` when the listbox must stay inside a themed or
++dialog portal.
++Without `portalRoot`, the listbox is rendered in `document.body`. `className`
++styles the trigger; use `menuClassName` to add a class to the portaled listbox.
++
++Use `renderChevronIcon` and `renderCheckIcon` to return custom React content
++for the trigger chevron and selected-option check. The icons are decorative;
++the select supplies their sizing and hides them from assistive technology.
++Omit either callback to keep its default icon.
++
++Set `variant="pill"` for a detached, rounded trigger and menu. Its open,
++hovered, and selected colors default to the regular select's colors. Its
++`renderCompactIcon` appears before the value and remains the icon-only trigger
++when responsive compaction is active. Pill-specific CSS properties can
++override trigger and menu colors and padding; see the
++[select API reference](../../app/docs/en/select/reference/api.md#css-custom-properties).
++
++Set `variant="icon"` with `renderCompactIcon` on `Select`, or with an icon child
++on `MultiSelect`, for a compact circular icon trigger without a fixed width.
++
++Custom icons normally use their own dimensions. Pass
++`renderCompactIcon={[renderIcon, 24]}` for a 24px square, or
++`renderCompactIcon={[renderIcon, 24, 32]}` for a 24px-by-32px icon. The
++same tuple works for `renderChevronIcon` and `renderCheckIcon`. Dimensions must
++be positive finite numbers. The size override applies to a direct child
++element; inline width or height on that element takes precedence.
++
++The select reads its surfaces, text, borders, focus, selection, hover, sizes,
++spacing, typography, and radii from the design-system theme. Render it under
++`<Theme>` and override supported `--select-*` custom properties when needed.
++
++Select and multi-select menus, and the open select trigger, default to a
++`0 1px 8px rgba(0, 0, 0, 0.5)` shadow, independent of `--overlay-shadow`. Set
++`--select-content-shadow` on an instance or theme scope to override it. The
++line between a trigger and its attached menu follows the trigger border color,
++mixed 65% with white; set `--select-separator-color` to override it.
++
++## Multi-select
++
++`MultiSelect` accepts `options`, selected `value` IDs, and
++`onChange({ value, order })`. The trigger's `children` and `aria-label` are
++supplied by the consumer. Checkbox changes and keyboard reorders apply
++immediately; dragging applies on drop. Dismissal does not undo changes.
++The popup is an accessible dialog, not a single-select listbox.
++Options are at least 160px wide and expand together to fit the widest option,
++subject to the popup's available space.
++
++Set `enableReordering` for pointer/touch row dragging and Alt+ArrowUp/ArrowDown
++on the focused row. It defaults to false. The drag icon appears on row hover
++or keyboard focus and remains visible on touch devices. Hold briefly before
++touch dragging. The checkbox remains a separate selection control.
++Set `allowEmpty={false}` to protect the final selected option.
++`options[].disabled` locks selection but still allows ordering.
++Pass option IDs in `fixedOrder` to prevent moving those options or crossing
++their positions; this does not change their selection.
++Sorting uses dnd-kit's sortable implementation; custom `renderOption` and
++`renderDragHandle` components must forward their supplied props and refs to
++the row and its handle. The handle must use `touch-action: none`.
++When `renderDragHandle` is supplied, use its focusable handle for keyboard
++reordering instead. `reorderLabel` localizes the reorder control's accessible
++label. `style` and `portalRoot`
++follow the existing select token/portal contract. Option IDs must be unique.
++The default menu, rows, checkboxes, and handles use theme colors and accept CSS
++custom properties for their geometry and states. See the
++[multi-select styling reference](../../app/docs/en/select/reference/api.md#multiselect).
++
++See the [API reference](../../app/docs/en/select/reference/api.md#multiselect)
++and [table integration guide](../../app/docs/en/table/guide/column-editor.md).
++
++## Validation
++
++Run `yarn workspace @busmap/select lint` for the package typecheck. The
++RTL menu alignment regression test uses the app and a desktop Chromium page
++with remote debugging enabled on port 9334:
++
++```sh
++yarn dev --host 127.0.0.1 --port 5173
++APP_TEST_URL=http://127.0.0.1:5173 yarn workspace @busmap/select test:browser
++```
++
++Set `BROWSER_CDP_URL` when Chromium uses another loopback debugging port.
+
+diff --git a/packages/select/STRUCTURE.md b/packages/select/STRUCTURE.md
+new file mode 100644
+index 0000000..51ebe21
+--- /dev/null
++++ b/packages/select/STRUCTURE.md
+@@ -0,0 +1,127 @@
++# `@busmap/select` package structure
++
++This document describes the package layout, implementation responsibilities, public
++exports, and validation commands. The ZIP archive is intentionally omitted from this
++guide, per request.
++
++## Directory tree
++
++```text
++packages/select/
++├── README.md
++├── STRUCTURE.md
++├── package.json
++├── tsconfig.json
++├── src/
++│   ├── components/
++│   │   ├── Field.tsx
++│   │   ├── MultiSelect.tsx
++│   │   ├── Select.tsx
++│   │   └── index.ts
++│   ├── hooks/
++│   │   └── index.ts
++│   ├── index.ts
++│   ├── styles/
++│   │   └── Select.module.css
++│   ├── types/
++│   │   ├── css-modules.d.ts
++│   │   ├── IconRenderer.ts
++│   │   ├── MultiSelectCheckboxProps.ts
++│   │   ├── MultiSelectDragHandleProps.ts
++│   │   ├── MultiSelectOptionProps.ts
++│   │   ├── MultiSelectProps.ts
++│   │   ├── MultiSelectSelection.ts
++│   │   ├── SelectCSSProperties.ts
++│   │   ├── SelectOption.ts
++│   │   ├── SelectProps.ts
++│   │   ├── SelectVariant.ts
++│   │   └── index.ts
++│   └── utils/
++│       └── resolveIconRenderer.ts
++└── tests/
++    ├── components.test.tsx
++    ├── rtl-alignment-browser.test.mjs
++    └── test-components.mjs
++```
++
++## Package overview
++
++`@busmap/select` provides themed, accessible select controls and a label field for
++workspace consumers. It imports its theme tokens from `@busmap/design-system`;
++consumers should render the controls under that package's `Theme` provider. The
++package also re-exports `useResponsiveSelects` from the design system.
++
++The package is an ES module and exposes TypeScript source directly through
++`src/index.ts`. React and React DOM are peer dependencies. Runtime dependencies
++include the design system, Floating UI for popup positioning and interaction, and
++dnd-kit for multi-select reordering.
++
++## File responsibilities
++
++### Package configuration and documentation
++
++| File | Purpose |
++| --- | --- |
++| `package.json` | Package metadata, React peer dependencies, runtime dependencies, and `test`, `test:browser`, and `lint` scripts. |
++| `tsconfig.json` | Strict, no-emit TypeScript checking for the `src` directory using ES2022, ES modules, Bundler resolution, and React JSX. |
++| `README.md` | Consumer documentation for select variants, custom icons and triggers, portals, multi-select behavior, styling, and validation. |
++| `STRUCTURE.md` | This package structure and responsibility guide. |
++
++### Components and exports
++
++| File | Purpose |
++| --- | --- |
++| `src/index.ts` | Public package entry point. Exports `Field`, `Select`, `MultiSelect`, public types, `resolveIconRenderer`, and `useResponsiveSelects`. |
++| `src/components/index.ts` | Barrel exports for the three React components. |
++| `src/components/Field.tsx` | Label component that composes the shared control styling and forwards its label ref and props. |
++| `src/components/Select.tsx` | Single-select button and floating listbox. Supports controlled or default values, disabled options, keyboard navigation and typeahead, compact and pill/icon variants, custom icons, form values, and a configurable portal root. |
++| `src/components/MultiSelect.tsx` | Multi-selection dialog with checkbox selection, optional drag and keyboard reordering, fixed-order options, custom trigger/option/checkbox/handle renderers, and a live announcement for reorder changes. |
++| `src/hooks/index.ts` | Re-exports `useResponsiveSelects` from `@busmap/design-system`. |
++
++### Styling, types, and utility
++
++| File | Purpose |
++| --- | --- |
++| `src/styles/Select.module.css` | Shared styles for the field, select triggers, floating menus, options, variants, compact rendering, multi-select rows and checkboxes, drag handles, focus states, and accessibility states. Uses design-system tokens and select-specific CSS custom properties. |
++| `src/types/index.ts` | Barrel exports for the package's public and component-related types. |
++| `src/types/css-modules.d.ts` | TypeScript declarations for CSS Module imports and generic CSS imports. |
++| `src/types/IconRenderer.ts` | Type for an icon callback or a callback paired with explicit width and optional height. |
++| `src/types/MultiSelectCheckboxProps.ts` | Props passed to a custom multi-select checkbox renderer. |
++| `src/types/MultiSelectDragHandleProps.ts` | Props passed to a custom reorder-handle renderer, including its accessible label and handle marker. |
++| `src/types/MultiSelectOptionProps.ts` | Props passed to a custom multi-select option-row renderer, including option and dragging markers. |
++| `src/types/MultiSelectProps.ts` | `MultiSelect` public props, including selection, ordering, rendering, variant, and portal options. |
++| `src/types/MultiSelectSelection.ts` | Shape emitted by `MultiSelect.onChange`: selected values and their order. |
++| `src/types/SelectCSSProperties.ts` | React CSS properties extended to accept CSS custom properties. |
++| `src/types/SelectOption.ts` | Shared option shape: value, label, and optional disabled state. |
++| `src/types/SelectProps.ts` | `Select` public props, including options, controlled/default value, variants, custom icons, and menu configuration. |
++| `src/types/SelectVariant.ts` | Supported select variants: `default`, `pill`, and `icon`. |
++| `src/utils/resolveIconRenderer.ts` | Normalizes icon callbacks and validates optional dimensions before returning render and sizing data. |
++
++### Tests
++
++| File | Purpose |
++| --- | --- |
++| `tests/components.test.tsx` | Node test cases for package exports and server-rendered select markup, form and disabled states, variants, icon renderers, and invalid icon dimensions. |
++| `tests/test-components.mjs` | Builds the TSX tests with esbuild, stubs CSS Modules for the Node test run, and removes its temporary build directory afterward. |
++| `tests/rtl-alignment-browser.test.mjs` | Browser regression test using the local app and Chrome DevTools Protocol to check RTL popup placement, variants, compact rendering, icon dimensions, and style overrides. |
++
++## Commands
++
++Run from the repository root:
++
++```sh
++yarn workspace @busmap/select lint
++yarn workspace @busmap/select test
++```
++
++The browser regression test requires the local app and a Chromium instance with
++remote debugging enabled. See `README.md` for the setup commands and environment
++variables.
++
++## Related documentation
++
++- `app/docs/en/select/reference/api.md` documents the select API and CSS custom
++  properties.
++- `app/docs/en/table/guide/column-editor.md` documents table integration.
++- `app/docs/en/table/guide/styling.md` describes table theming, including select
++  custom properties used by table sort controls.
+
+diff --git a/packages/select/package.json b/packages/select/package.json
+new file mode 100644
+index 0000000..0cb7025
+--- /dev/null
++++ b/packages/select/package.json
+@@ -0,0 +1,29 @@
++{
++  "name": "@busmap/select",
++  "version": "1.2.4",
++  "private": true,
++  "type": "module",
++  "main": "src/index.ts",
++  "description": "Accessible select controls with floating listboxes and responsive compact triggers",
++  "scripts": {
++    "test": "node tests/test-components.mjs",
++    "test:browser": "node --test tests/*-browser.test.mjs",
++    "lint": "tsc --noEmit -p tsconfig.json"
++  },
++  "dependencies": {
++    "@busmap/design-system": "1.2.4",
++    "@dnd-kit/dom": "0.5.4",
++    "@dnd-kit/react": "0.5.4",
++    "@floating-ui/react": "^0.27.20"
++  },
++  "peerDependencies": {
++    "react": "19.3.1",
++    "react-dom": "19.3.1"
++  },
++  "devDependencies": {
++    "@types/react": "19.3.4",
++    "@types/react-dom": "19.3.0",
++    "esbuild": "0.28.2",
++    "typescript": "7.1.2"
++  }
++}
+
+diff --git a/packages/select/src/components/Field.tsx b/packages/select/src/components/Field.tsx
+new file mode 100644
+index 0000000..e81ed9a
+--- /dev/null
++++ b/packages/select/src/components/Field.tsx
+@@ -0,0 +1,11 @@
++import { createElement, forwardRef, type ComponentPropsWithoutRef } from "react";
++import styles from "../styles/Select.module.css";
++
++export const Field = forwardRef<HTMLLabelElement, ComponentPropsWithoutRef<"label">>(
++  ({ className, ...props }, ref) => createElement("label", {
++    ...props, ref, "data-slot": "field",
++    className: [styles.control, className].filter(Boolean).join(" "),
++  })
++);
++Field.displayName = "field";
++
+
+diff --git a/packages/select/src/components/MultiSelect.tsx b/packages/select/src/components/MultiSelect.tsx
+new file mode 100644
+index 0000000..e1f5380
+--- /dev/null
++++ b/packages/select/src/components/MultiSelect.tsx
+@@ -0,0 +1,228 @@
++import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
++import { Accessibility, KeyboardSensor, PointerSensor } from "@dnd-kit/dom";
++import { DragDropProvider } from "@dnd-kit/react";
++import { isSortable, useSortable } from "@dnd-kit/react/sortable";
++import {
++  autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift, size,
++  useClick, useDismiss, useFloating, useInteractions, useRole,
++} from "@floating-ui/react";
++import type { MultiSelectProps } from "../types/MultiSelectProps";
++import type { MultiSelectCheckboxProps } from "../types/MultiSelectCheckboxProps";
++import type { MultiSelectOptionProps } from "../types/MultiSelectOptionProps";
++import styles from "../styles/Select.module.css";
++
++enum MultiSelectDefault {
++  Placement = "bottom-end",
++  Strategy = "fixed",
++}
++
++enum MultiSelectGeometry {
++  Offset = 4,
++  Padding = 8,
++}
++
++function defaultCheckbox({ children, ...props }: MultiSelectCheckboxProps) {
++  return <label className={styles.checkboxLabel}>
++    <span className={styles.checkboxBox}>
++      <input {...props} type="checkbox" />
++      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"
++        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
++        <path d="m3 8 3.5 3.5L13 5" />
++      </svg>
++    </span>
++    <span className={styles.checkboxText}>{children}</span>
++  </label>;
++}
++
++function defaultOption({ className, ...props }: MultiSelectOptionProps) {
++  return <div {...props} className={[styles.checkboxOption, className].filter(Boolean).join(" ")} />;
++}
++
++function SortableOption({
++  id, index, enabled, fixed, checkbox, label, onMove, renderOption, renderDragHandle,
++}: {
++  id: string;
++  index: number;
++  enabled: boolean;
++  fixed: boolean;
++  checkbox: ReactNode;
++  label: string;
++  onMove: (direction: -1 | 1) => void;
++  renderOption: NonNullable<MultiSelectProps["renderOption"]>;
++  renderDragHandle: MultiSelectProps["renderDragHandle"];
++}) {
++  const { ref, isDragging } = useSortable({ id, index, disabled: !enabled });
++  const onReorderKeyDown = (event: KeyboardEvent<HTMLElement>) => {
++    if (!event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
++    event.preventDefault();
++    onMove(event.key === "ArrowUp" ? -1 : 1);
++  };
++  const handle = enabled && (renderDragHandle ? renderDragHandle({
++    className: styles.reorderHandle,
++    "data-reorder-handle": true,
++    "aria-label": label,
++    onKeyDown: onReorderKeyDown,
++  }) : <svg data-reorder-handle className={`${styles.dragHandle} ${styles.reorderHandle}`}
++    viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
++    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
++    <path d="M12 1.105v7M8.5 4.605 12 1.105l3.5 3.5M4 12h16M12 15.895v7M8.5 19.395l3.5 3.5 3.5-3.5" />
++  </svg>);
++  return renderOption({
++    ref,
++    className: fixed ? styles.fixedOption : enabled ? styles.draggableOption : undefined,
++    "data-select-option": id,
++    "data-dragging": isDragging || undefined,
++    ...(enabled && !renderDragHandle ? {
++      role: "group",
++      tabIndex: 0,
++      "aria-label": label,
++      onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
++        if (event.target === event.currentTarget) onReorderKeyDown(event);
++      },
++    } : {}),
++    children: <>{checkbox}{handle}</>,
++  });
++}
++
++export function MultiSelect({
++  options, value, onChange, enableReordering = false, fixedOrder = [], allowEmpty = true, variant = "default",
++  reorderLabel = label => `Reorder ${label} (Alt+ArrowUp or Alt+ArrowDown)`,
++  renderCheckbox = defaultCheckbox, renderOption = defaultOption, renderDragHandle,
++  renderTrigger, focusDialogOnMouseOpen = false,
++  portalRoot, children, disabled, style, className, ...props
++}: MultiSelectProps) {
++  const [open, setOpen] = useState(false);
++  const [selected, setSelected] = useState<readonly string[]>([]);
++  const [order, setOrder] = useState<string[]>([]);
++  const [announcement, setAnnouncement] = useState("");
++  const [focusDialog, setFocusDialog] = useState(false);
++  useEffect(() => {
++    if (disabled) {
++      setOpen(false);
++    }
++  }, [disabled]);
++  const changeOpen = (next: boolean, event?: Event) => {
++    if (next) {
++      setFocusDialog(focusDialogOnMouseOpen && event instanceof MouseEvent && event.detail > 0 &&
++        (!("pointerType" in event) || event.pointerType === "mouse"));
++      setSelected([...value]);
++      setOrder(options.map(option => option.value));
++      setAnnouncement("");
++    }
++    setOpen(next);
++  };
++  const { refs, context, floatingStyles } = useFloating({
++    open: open && !disabled, onOpenChange: changeOpen, placement: MultiSelectDefault.Placement,
++    strategy: MultiSelectDefault.Strategy, transform: false, whileElementsMounted: autoUpdate,
++    middleware: [offset(MultiSelectGeometry.Offset), flip(), shift({ padding: MultiSelectGeometry.Padding }), size({
++      padding: MultiSelectGeometry.Padding,
++      apply({ availableHeight, availableWidth, elements }) {
++        elements.floating.style.maxHeight = `${Math.max(0, availableHeight)}px`;
++        elements.floating.style.maxWidth = `${Math.max(0, availableWidth)}px`;
++      },
++    })],
++  });
++  const { getReferenceProps, getFloatingProps } = useInteractions([
++    useClick(context, { enabled: !disabled }),
++    useDismiss(context, { capture: { escapeKey: true } }),
++    useRole(context, { role: "dialog" }),
++  ]);
++
++  const apply = (nextSelected: readonly string[], nextOrder: readonly string[]) => {
++    const currentOrder = nextOrder.filter(key => options.some(option => option.value === key));
++    if (currentOrder.length !== options.length) throw new Error("MultiSelect options changed; reopen the popup before applying");
++    const currentValue = currentOrder.filter(key => nextSelected.includes(key));
++    if (!allowEmpty && !currentValue.length) throw new Error("MultiSelect requires a selected option");
++    onChange({ value: currentValue, order: currentOrder });
++  };
++  const changeSelection = (next: readonly string[]) => {
++    apply(next, order);
++    setSelected(next);
++  };
++  const canMove = (from: number, to: number) =>
++    from >= 0 && to >= 0 && from < order.length && to < order.length &&
++    !order.slice(Math.min(from, to), Math.max(from, to) + 1).some(id => fixedOrder.includes(id));
++  const move = (active: string, target: string) => {
++    if (!enableReordering || active === target) return;
++    const from = order.indexOf(active);
++    const to = order.indexOf(target);
++    if (from < 0 || to < 0) throw new Error("Cannot reorder an unavailable MultiSelect option");
++    if (!canMove(from, to)) return;
++    const next = [...order];
++    next.splice(from, 1);
++    next.splice(to, 0, active);
++    apply(selected, next);
++    setOrder(next);
++    setAnnouncement(`${options.find(option => option.value === active)?.label}: ${to + 1} / ${next.length}`);
++  };
++  const triggerProps = {
++    ...getReferenceProps(props),
++    ref: refs.setReference,
++    type: "button" as const,
++    disabled,
++    style,
++    "data-variant": variant,
++    className: [styles.select, className].filter(Boolean).join(" "),
++    children: children ?? props["aria-label"],
++  };
++  return <>
++    {renderTrigger ? renderTrigger(triggerProps) : <button {...triggerProps} />}
++    {open && !disabled && <FloatingPortal root={portalRoot}>
++      <FloatingFocusManager context={context} modal={false} initialFocus={focusDialog ? refs.floating : 0}>
++        <div {...getFloatingProps({ "aria-label": props["aria-label"], "aria-labelledby": props["aria-labelledby"] })}
++          ref={refs.setFloating}
++          // eslint-disable-next-line no-restricted-syntax -- runtime geometry: Floating UI position over the caller's custom-property overrides
++          style={{ ...style, ...floatingStyles }}
++          dir={props.dir ?? (refs.domReference.current ? getComputedStyle(refs.domReference.current).direction : undefined)}
++          className={`${styles.options} ${styles.multiSelect}`}>
++          {/* Keep the existing localized Alt+Arrow controls and announcements. */}
++          <DragDropProvider
++            plugins={defaults => defaults.filter(plugin => plugin !== Accessibility)}
++            sensors={defaults => [
++              ...defaults.filter(sensor => sensor !== KeyboardSensor && sensor !== PointerSensor),
++              PointerSensor.configure({
++                preventActivation: (event, source) =>
++                  event.target instanceof Element && event.target.closest("[data-reorder-handle]")
++                    ? false
++                    : PointerSensor.defaults.preventActivation?.(event, source) ?? false,
++              }),
++            ]}
++            onDragEnd={event => {
++              const source = event.operation.source;
++              if (!event.canceled && isSortable(source) && source.initialIndex !== source.index) {
++                const active = order[source.initialIndex];
++                const target = order[source.index];
++                if (active !== undefined && target !== undefined) move(active, target);
++              }
++            }}
++          >
++            <div className={styles.checkboxOptions}>
++              {order.map((key, index) => {
++                const option = options.find(item => item.value === key);
++                if (!option) return null;
++                const checked = selected.includes(key);
++                const locked = option.disabled || (!allowEmpty && checked && selected.length === 1);
++                const checkboxNode = renderCheckbox({
++                  checked, disabled: locked,
++                  onChange: event => changeSelection(event.target.checked
++                    ? [...selected, key] : selected.filter(item => item !== key)),
++                  children: option.label,
++                });
++                return <SortableOption key={key} id={key} index={index}
++                  enabled={enableReordering && !fixedOrder.includes(key)}
++                  fixed={fixedOrder.includes(key)}
++                  checkbox={checkboxNode} label={reorderLabel(option.label)}
++                  renderOption={renderOption} renderDragHandle={renderDragHandle}
++                  onMove={direction => {
++                    const target = order[index + direction];
++                    if (target !== undefined) move(key, target);
++                  }} />;
++              })}
++            </div>
++          </DragDropProvider>
++          <span role="status" className={styles.announcement}>{announcement}</span>
++        </div>
++      </FloatingFocusManager>
++    </FloatingPortal>}
++  </>;
++}
+
+diff --git a/packages/select/src/components/Select.tsx b/packages/select/src/components/Select.tsx
+new file mode 100644
+index 0000000..0b1601a
+--- /dev/null
++++ b/packages/select/src/components/Select.tsx
+@@ -0,0 +1,162 @@
++import type { SelectProps } from "../types/SelectProps";
++import { resolveIconRenderer } from "../utils/resolveIconRenderer";
++import { forwardRef, useEffect, useId, useRef, useState, type ForwardedRef } from "react";
++import {
++  autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift, size,
++  useClick, useDismiss, useFloating, useInteractions, useListNavigation, useMergeRefs, useRole, useTypeahead,
++} from "@floating-ui/react";
++import { Icon } from "@busmap/design-system";
++import styles from "../styles/Select.module.css";
++
++enum SelectDefault {
++  Placeholder = "Select an option",
++  Placement = "bottom-start",
++  Strategy = "fixed",
++}
++
++enum SelectGeometry {
++  Padding = 8,
++}
++
++function SelectImplementation(
++  { options, value, defaultValue, onValueChange, placeholder = SelectDefault.Placeholder,
++    disabled, name, className, id, variant = "default", fitToOptions = true, attachMenu = variant !== "pill", menuClassName,
++    renderCompactIcon, renderCheckIcon, renderChevronIcon, portalRoot: suppliedPortalRoot, style, ...props }: SelectProps,
++  ref: ForwardedRef<HTMLButtonElement>
++) {
++    const compactIcon = resolveIconRenderer(renderCompactIcon);
++    const checkIcon = resolveIconRenderer(renderCheckIcon);
++    const chevronIcon = resolveIconRenderer(renderChevronIcon);
++    const portalRoot = suppliedPortalRoot ??
++      (typeof document === "undefined" ? null : document.body);
++    const generatedId = useId();
++    const [internalValue, setInternalValue] = useState(defaultValue);
++    const selectedValue = value ?? internalValue;
++    const selectedIndex = options.findIndex(option => option.value === selectedValue);
++    const [open, setOpen] = useState(false);
++    const [activeIndex, setActiveIndex] = useState<number | null>(null);
++    const listRef = useRef<Array<HTMLElement | null>>([]);
++    const labelsRef = useRef<Array<string | null>>([]);
++    const typingRef = useRef(false);
++    labelsRef.current = options.map(option => option.disabled ? null : option.label);
++    const { refs, floatingStyles, x, y, context } = useFloating({
++      open: open && !disabled, onOpenChange: setOpen, placement: SelectDefault.Placement,
++      strategy: SelectDefault.Strategy, transform: false,
++      whileElementsMounted: autoUpdate,
++      middleware: [offset(variant === "pill" && !attachMenu ? 4 : 0), flip(), shift({ padding: SelectGeometry.Padding }), size({
++        padding: SelectGeometry.Padding,
++        apply({ rects, availableHeight, availableWidth, elements }) {
++          const compact = elements.reference instanceof Element &&
++            getComputedStyle(elements.reference).getPropertyValue("--select-compact").trim() === "1";
++          elements.floating.toggleAttribute("data-compact", compact);
++          elements.floating.style.width = fitToOptions ? "max-content" : "";
++          elements.floating.style.minWidth = compact ? "" : `${fitToOptions ? Math.min(rects.reference.width, Math.max(0, availableWidth)) : rects.reference.width}px`;
++          elements.floating.style.maxWidth = fitToOptions ? `${Math.max(0, availableWidth)}px` : "";
++          elements.floating.style.maxHeight = `${Math.max(0, availableHeight)}px`;
++        },
++      })],
++    });
++    const mergedRef = useMergeRefs([refs.setReference, ref]);
++    useEffect(() => {
++      if (disabled) setOpen(false);
++    }, [disabled]);
++    if (open && !disabled && !portalRoot) throw new Error("Select portal root is unavailable");
++    const { getReferenceProps, getFloatingProps, getItemProps } = useInteractions([
++      useClick(context, { enabled: !disabled }),
++      useDismiss(context, { capture: { escapeKey: true } }),
++      useRole(context, { role: "listbox" }),
++      useListNavigation(context, {
++        listRef, activeIndex, selectedIndex, onNavigate: setActiveIndex,
++        disabledIndices: options.flatMap((option, index) => option.disabled ? [index] : []),
++        loop: true,
++      }),
++      useTypeahead(context, {
++        listRef: labelsRef, activeIndex, onMatch: setActiveIndex, enabled: open,
++        onTypingChange: typing => { typingRef.current = typing; },
++      }),
++    ]);
++    const choose = (index: number) => {
++      const option = options[index];
++      if (!option || option.disabled) throw new Error(`Unavailable select option: ${index}`);
++      if (value === undefined) setInternalValue(option.value);
++      onValueChange?.(option.value);
++      setOpen(false);
++    };
++    return (
++      <>
++        {name && <input type="hidden" name={name} value={selectedValue ?? ""} disabled={disabled} />}
++        <button {...getReferenceProps(props)} id={id ?? generatedId} type="button" disabled={disabled}
++          ref={mergedRef}
++          // eslint-disable-next-line no-restricted-syntax -- runtime geometry: forwards the caller's custom-property overrides and sizes
++          style={style} data-slot="select"
++          data-variant={variant}
++          data-fit-to-options={fitToOptions || undefined}
++          data-compact-icon={renderCompactIcon ? "" : undefined}
++          data-attach-menu={attachMenu || undefined}
++          data-placement={open ? context.placement : undefined}
++          className={[styles.select, className].filter(Boolean).join(" ")}>
++          {compactIcon && <span className={styles.compactIcon} aria-hidden="true"
++            data-size-override={compactIcon.style ? "" : undefined}
++            // eslint-disable-next-line no-restricted-syntax -- runtime geometry: caller-chosen icon width and height
++            style={compactIcon.style}>{compactIcon.render()}</span>}
++          {fitToOptions ? (
++            <span className={styles.valueSizer}>
++              {(options.length ? options.map(option => option.label) : [placeholder]).map((label, index) => (
++                <span className={styles.measurement} aria-hidden="true" key={`${label}-${index}`}>{label}</span>
++              ))}
++              <span className={styles.value}>{options[selectedIndex]?.label ?? placeholder}</span>
++            </span>
++          ) : (
++            <span className={styles.value}>{options[selectedIndex]?.label ?? placeholder}</span>
++          )}
++          {chevronIcon
++            ? <span className={styles.chevron} aria-hidden="true"
++                data-size-override={chevronIcon.style ? "" : undefined}
++                // eslint-disable-next-line no-restricted-syntax -- runtime geometry: caller-chosen icon width and height
++                style={chevronIcon.style}>{chevronIcon.render()}</span>
++            : <Icon name="chevronDown" className={styles.chevron} />}
++        </button>
++        {open && !disabled && (
++          <FloatingPortal root={portalRoot ?? undefined}>
++            <FloatingFocusManager context={context} modal={false}>
++              <div ref={refs.setFloating}
++                // eslint-disable-next-line no-restricted-syntax -- runtime geometry: Floating UI position over the caller's custom-property overrides
++                style={{ ...style, ...floatingStyles, left: x ?? 0, top: y ?? 0, transform: "none" }}
++                data-attach-menu={attachMenu || undefined}
++                data-variant={variant}
++                data-placement={context.placement}
++                className={[styles.options, menuClassName].filter(Boolean).join(" ")}
++                {...getFloatingProps({ "aria-label": props["aria-label"] ?? placeholder })}>
++                {options.map((option, index) => (
++                  <div key={option.value} ref={node => { listRef.current[index] = node; }}
++                    role="option" aria-selected={index === selectedIndex} aria-disabled={option.disabled || undefined}
++                    tabIndex={activeIndex === index ? 0 : -1}
++                    className={styles.option}
++                    {...getItemProps({
++                      onClick: () => { if (!option.disabled) choose(index); },
++                      onKeyDown: event => {
++                        if (!option.disabled && (event.key === "Enter" || (event.key === " " && !typingRef.current))) {
++                          event.preventDefault();
++                          choose(index);
++                        }
++                      },
++                    })}>
++                    <span>{option.label}</span>
++                    {index === selectedIndex && (checkIcon
++                      ? <span className={styles.check} aria-hidden="true"
++                          data-size-override={checkIcon.style ? "" : undefined}
++                          // eslint-disable-next-line no-restricted-syntax -- runtime geometry: caller-chosen icon width and height
++                          style={checkIcon.style}>{checkIcon.render()}</span>
++                      : <Icon name="check" className={styles.check} />)}
++                  </div>
++                ))}
++              </div>
++            </FloatingFocusManager>
++          </FloatingPortal>
++        )}
++      </>
++    );
++}
++
++export const Select = forwardRef(SelectImplementation);
++Select.displayName = "Select";
+
+diff --git a/packages/select/src/components/index.ts b/packages/select/src/components/index.ts
+new file mode 100644
+index 0000000..da2438e
+--- /dev/null
++++ b/packages/select/src/components/index.ts
+@@ -0,0 +1,3 @@
++export { Field } from "./Field";
++export { Select } from "./Select";
++export { MultiSelect } from "./MultiSelect";
+
+diff --git a/packages/select/src/hooks/index.ts b/packages/select/src/hooks/index.ts
+new file mode 100644
+index 0000000..388ba1b
+--- /dev/null
++++ b/packages/select/src/hooks/index.ts
+@@ -0,0 +1,1 @@
++export { useResponsiveSelects } from "@busmap/design-system";
+
+diff --git a/packages/select/src/index.ts b/packages/select/src/index.ts
+new file mode 100644
+index 0000000..2aa600a
+--- /dev/null
++++ b/packages/select/src/index.ts
+@@ -0,0 +1,5 @@
++export { Field, Select, MultiSelect } from "./components";
++export type { MultiSelectProps, MultiSelectSelection, MultiSelectCheckboxProps, MultiSelectOptionProps, MultiSelectDragHandleProps } from "./types";
++export type { IconRenderer, SelectCSSProperties, SelectOption, SelectProps } from "./types";
++export { resolveIconRenderer } from "./utils/resolveIconRenderer";
++export { useResponsiveSelects } from "./hooks";
+
+diff --git a/packages/select/src/styles/Select.module.css b/packages/select/src/styles/Select.module.css
+new file mode 100644
+index 0000000..b3b9a01
+--- /dev/null
++++ b/packages/select/src/styles/Select.module.css
+@@ -0,0 +1,667 @@
++/* Reads Open DS keys from the design system: render inside a @busmap/design-system Theme. */
++.control {
++  display: flex;
++  align-items: center;
++  flex-direction: row;
++  gap: var(--select-trigger-gap, var(--space-gap-default));
++  color: var(--color-text-secondary, var(--color-text-primary));
++  font-size: var(--type-label-font-size);
++}
++
++.select {
++  display: inline-flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: var(--space-gap-default);
++  min-width: 0;
++  cursor: pointer;
++  height: var(--input-height, var(--size-control-default));
++  padding-block: var(--select-trigger-padding-block, 0);
++  padding-inline: var(--select-trigger-padding-x, var(--input-padding-x, var(--space-inset-control-x)));
++  border: var(--select-trigger-border-width, var(--border-width-default)) solid var(
++    --select-border-color,
++    var(--input-border)
++  );
++  border-radius: var(--select-trigger-radius, var(--input-radius, var(--radius-control)));
++  background: var(--input-background);
++  color: var(--input-text, var(--color-text-primary));
++  font-family: var(--select-trigger-font-family, var(--type-body-font-family));
++  font-size: var(--input-font-size, var(--type-body-font-size));
++  line-height: var(--type-body-line-height);
++}
++
++.select:focus-visible {
++  outline: var(--select-trigger-focus-width, var(--focus-ring-width)) solid var(--input-border-focus);
++  outline-offset: var(--select-trigger-focus-width, var(--focus-ring-width));
++}
++
++.select:disabled {
++  border-color: var(--select-trigger-disabled-border, var(--input-disabled-border));
++  background: var(--select-trigger-disabled-background, var(--input-disabled-background));
++  color: var(--select-trigger-disabled-text, var(--input-disabled-text));
++  cursor: not-allowed;
++}
++
++.value {
++  width: 100%;
++  overflow: hidden;
++  text-align: start;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.valueSizer {
++  display: grid;
++  min-width: 0;
++  width: 100%;
++}
++
++.valueSizer > * {
++  grid-area: 1 / 1;
++}
++
++.measurement {
++  visibility: hidden;
++  white-space: nowrap;
++  pointer-events: none;
++  font-size: var(--select-item-font-size, var(--type-body-font-size));
++  padding-inline-end: max(0rem, calc(
++    var(--select-measure-content-padding, var(--select-content-padding, var(--component-spacing-map-x1))) + var(--select-measure-content-padding, var(--select-content-padding, var(--component-spacing-map-x1))) +
++    var(--select-content-border-width, var(--border-width-default)) + var(--select-content-border-width, var(--border-width-default)) +
++    var(--select-measure-item-padding-start, var(--select-item-padding-left, var(--space-inset-control-x))) +
++    max(var(--select-measure-item-padding-end, var(--select-item-padding-right, var(--component-spacing-map-x8))), var(--select-measure-check-padding-end, var(--select-check-padding-end, var(--select-item-padding-left, var(--space-inset-control-x)))) + var(--select-check-size, var(--select-size, var(--size-icon))) + var(--select-item-gap, var(--space-gap-default))) -
++    var(--select-measure-trigger-padding, var(--select-trigger-padding-x, var(--input-padding-x, var(--space-inset-control-x)))) - var(--select-measure-trigger-padding, var(--select-trigger-padding-x, var(--input-padding-x, var(--space-inset-control-x)))) -
++    var(--select-trigger-border-width, var(--border-width-default)) - var(--select-trigger-border-width, var(--border-width-default)) -
++    var(--select-size, var(--size-icon)) - var(--space-gap-default)
++  ));
++}
++
++.select:is(:active, [aria-expanded="true"]) {
++  border-color: var(--select-open-border-color, var(--select-border-color, var(--input-border)));
++  background: var(--select-open-background, var(--input-background));
++  color: var(--select-open-color, var(--input-text, var(--color-text-primary)));
++  /* Matches the menu shadow so the joined pair reads as one surface. */
++  box-shadow: var(--select-content-shadow, var(--select-content-elevation));
++}
++
++.select[data-attach-menu] {
++  --select-computed-separator: color-mix(in srgb, var(--select-border-color, var(--input-border)) 65%, var(--color-lighten));
++}
++
++.select[data-attach-menu][aria-expanded="true"][data-placement^="bottom"] {
++  border-bottom-color: var(--select-separator-color, var(--select-computed-separator));
++  border-bottom-left-radius: var(--select-attached-radius, 0);
++  border-bottom-right-radius: var(--select-attached-radius, 0);
++}
++
++.select[data-attach-menu][aria-expanded="true"][data-placement^="top"] {
++  border-top-color: var(--select-separator-color, var(--select-computed-separator));
++  border-top-left-radius: var(--select-attached-radius, 0);
++  border-top-right-radius: var(--select-attached-radius, 0);
++}
++
++.select > svg {
++  flex: none;
++  width: var(--select-size, var(--size-icon));
++  height: var(--select-size, var(--size-icon));
++}
++
++.select > span.chevron {
++  display: inline-flex;
++  align-items: center;
++  flex: none;
++  width: max-content;
++  height: max-content;
++}
++
++.compactIcon {
++  display: none;
++  align-items: center;
++  justify-content: center;
++  flex: none;
++  width: max-content;
++  height: max-content;
++}
++
++.compactIcon > svg {
++  display: block;
++}
++
++:where(.compactIcon > svg:not([width]), .chevron > svg:not([width])) {
++  width: var(--select-size, var(--size-icon));
++}
++
++:where(.compactIcon > svg:not([height]), .chevron > svg:not([height])) {
++  height: var(--select-size, var(--size-icon));
++}
++
++.compactIcon[data-size-override] > *,
++.chevron[data-size-override] > *,
++.check[data-size-override] > * {
++  width: 100%;
++  height: 100%;
++}
++
++.select[data-variant="pill"] {
++  --select-measure-trigger-padding: var(--select-pill-trigger-padding-x, var(--select-trigger-padding-x, var(--input-padding-x, var(--space-inset-control-x))));
++  --select-measure-content-padding: var(--select-pill-content-padding, 0rem);
++  --select-measure-item-padding-start: var(--select-pill-item-padding-start, var(--select-item-padding-left, var(--space-inset-control-x)));
++  --select-measure-item-padding-end: var(--select-pill-item-padding-end, var(--select-item-padding-right, var(--component-spacing-map-x8)));
++  --select-measure-check-padding-end: var(--select-pill-check-padding-end, var(--select-check-padding-end, var(--select-item-padding-left, var(--space-inset-control-x))));
++  padding-block: var(--select-pill-trigger-padding-block, var(--select-trigger-padding-block, 0));
++  padding-inline: var(--select-pill-trigger-padding-x, var(--select-trigger-padding-x, var(--input-padding-x, var(--space-inset-control-x))));
++  border-color: var(--select-pill-border-color, transparent);
++  border-radius: var(--select-pill-radius);
++  background: var(--select-pill-background, transparent);
++  color: var(--select-pill-color, var(--input-text, var(--color-text-primary)));
++  box-shadow: none;
++}
++
++.select[data-variant="pill"]:focus-visible {
++  outline-color: var(--select-pill-focus-color, var(--input-border-focus));
++}
++
++.select[data-variant="pill"][aria-expanded="true"] {
++  border-color: var(--select-pill-open-border-color, var(--select-pill-border-color, transparent));
++}
++
++.select[data-variant="pill"][data-attach-menu][aria-expanded="true"][data-placement^="bottom"] {
++  border-bottom-color: var(--select-pill-separator-color, var(--select-separator-color, var(--select-computed-separator)));
++}
++
++.select[data-variant="pill"][data-attach-menu][aria-expanded="true"][data-placement^="top"] {
++  border-top-color: var(--select-pill-separator-color, var(--select-separator-color, var(--select-computed-separator)));
++}
++
++.select[data-variant="pill"]:hover {
++  background: var(--select-pill-hover-background, var(--input-background));
++  color: var(--select-pill-hover-color, var(--input-text, var(--color-text-primary)));
++}
++
++.select[data-variant="pill"]:is(:active, [aria-expanded="true"]) {
++  background: var(--select-pill-active-background, var(--select-open-background, var(--button-active-background, var(--color-surface-selected))));
++  color: var(--select-pill-active-color, var(--select-open-color, var(--input-text, var(--color-text-primary))));
++}
++
++.select[data-variant="pill"] .compactIcon {
++  display: inline-flex;
++}
++
++.options {
++  pointer-events: auto;
++  z-index: 1100;
++  box-sizing: border-box;
++  overflow-y: auto;
++  overflow-x: auto;
++  padding: var(--select-content-padding, var(--component-spacing-map-x1));
++  border: var(--select-content-border-width, var(--border-width-default)) solid var(
++    --select-border-color,
++    var(--input-border)
++  );
++  border-radius: var(--select-content-radius, var(--overlay-radius, var(--radius-surface)));
++  background: var(--overlay-background);
++  color: var(--select-content-label, var(--color-text-primary));
++  font-family: var(--select-trigger-font-family, var(--type-body-font-family));
++  font-size: var(--select-item-font-size, var(--type-body-font-size));
++  line-height: var(--type-body-line-height);
++  box-shadow: var(--select-content-shadow, var(--select-content-elevation));
++}
++
++.options[data-attach-menu]:not([data-compact])[data-placement^="bottom"] {
++  border-top: 0;
++  border-top-left-radius: var(--select-attached-radius, 0);
++  border-top-right-radius: var(--select-attached-radius, 0);
++}
++
++.options[data-attach-menu]:not([data-compact])[data-placement^="top"] {
++  border-bottom: 0;
++  border-bottom-left-radius: var(--select-attached-radius, 0);
++  border-bottom-right-radius: var(--select-attached-radius, 0);
++}
++
++.option {
++  box-sizing: border-box;
++  display: flex;
++  align-items: center;
++  gap: var(--select-item-gap, var(--space-gap-default));
++  white-space: nowrap;
++  min-height: var(--overlay-item-height, var(--size-control-default));
++  padding-block: var(--component-spacing-map-x2, var(--component-spacing-map-x1));
++  padding-inline: var(--select-item-padding-left, var(--space-inset-control-x)) var(--select-item-padding-right, var(--component-spacing-map-x8));
++  border-radius: var(
++    --select-item-radius,
++    var(--select-trigger-radius, var(--input-radius, var(--radius-control)))
++  );
++  cursor: pointer;
++}
++
++.option > span {
++  min-width: 0;
++  overflow: hidden;
++  text-overflow: ellipsis;
++}
++
++.option:not([aria-disabled="true"]):not([aria-selected="true"]):focus,
++.option:not([aria-disabled="true"]):not([aria-selected="true"]):hover {
++  outline: none;
++  background: var(--select-item-sunken);
++}
++
++.option[aria-selected="true"] {
++  background: var(--select-item-selected-background, var(--color-surface-selected));
++  color: var(--select-item-selected-color, inherit);
++  padding-inline-end: var(--select-check-padding-end, var(--select-item-padding-left, var(--space-inset-control-x)));
++}
++
++.check {
++  flex: none;
++  margin-inline-start: auto;
++  width: var(--select-check-size, var(--select-size, var(--size-icon)));
++  height: var(--select-check-size, var(--select-size, var(--size-icon)));
++  color: var(--select-check-color, currentColor);
++}
++
++span.check {
++  display: inline-flex;
++  align-items: center;
++  width: max-content;
++  height: max-content;
++}
++
++:where(.check > svg:not([width])) {
++  width: var(--select-check-size, var(--select-size, var(--size-icon)));
++}
++
++:where(.check > svg:not([height])) {
++  height: var(--select-check-size, var(--select-size, var(--size-icon)));
++}
++
++.option[aria-disabled="true"] {
++  color: var(--select-item-disabled-label, var(--input-disabled-text));
++  cursor: not-allowed;
++}
++
++.options[data-compact] {
++  min-width: min(calc(var(--size-control-default) * 6), calc(100vw - var(--space-gap-group)));
++  padding: var(--dropdown-menu-content-padding, var(--component-spacing-map-x1));
++  border: var(--dropdown-menu-content-border-width, var(--border-width-default)) solid var(--dropdown-menu-content-border, var(--input-border));
++  border-radius: var(--overlay-radius, var(--radius-surface));
++  color: var(--dropdown-menu-content-label, var(--color-text-primary));
++}
++
++.options[data-compact] .option {
++  gap: var(--dropdown-menu-item-gap, var(--space-gap-default));
++  padding-inline: var(--dropdown-menu-item-padding-x, var(--space-inset-control-x));
++  border-radius: var(--button-radius, var(--radius-control));
++  font-size: var(--dropdown-menu-item-font-size, var(--type-body-font-size));
++}
++
++.options[data-compact] .option:not([aria-disabled="true"]):not([aria-selected="true"]):is(:focus, :hover) {
++  background: var(--select-compact-item-hover-background, var(--dropdown-menu-item-sunken, var(--select-item-sunken)));
++}
++
++.options[data-variant="pill"] {
++  padding: var(--select-pill-content-padding, 0);
++  border-color: var(--select-pill-content-border-color, var(--select-border-color, var(--input-border)));
++  border-radius: var(--select-content-radius, var(--overlay-radius, var(--radius-surface)));
++  background: var(--select-pill-content-background, var(--overlay-background));
++  color: var(--select-pill-content-color, var(--select-content-label, var(--color-text-primary)));
++}
++
++.options[data-variant="pill"] .option {
++  padding-block: var(--select-pill-item-padding-block, var(--component-spacing-map-x2, var(--component-spacing-map-x1)));
++  padding-inline: var(--select-pill-item-padding-start, var(--select-item-padding-left, var(--space-inset-control-x))) var(--select-pill-item-padding-end, var(--select-item-padding-right, var(--component-spacing-map-x8)));
++  border-radius: 0;
++  background: var(--select-pill-item-background, transparent);
++  color: var(--select-pill-item-color, inherit);
++}
++
++.options[data-variant="pill"] .option:not([aria-disabled="true"]):not([aria-selected="true"]):is(:focus, :hover) {
++  outline: none;
++  background: var(--select-pill-item-hover-background, var(--select-item-sunken));
++  color: var(--select-pill-item-hover-color, var(--select-pill-item-color, inherit));
++}
++
++.options[data-variant="pill"] .option[aria-selected="true"] {
++  background: var(--select-pill-item-selected-background, var(--select-item-selected-background, var(--color-surface-selected)));
++  color: var(--select-pill-item-selected-color, var(--select-pill-item-color, var(--select-item-selected-color, inherit)));
++  padding-inline-end: var(--select-pill-check-padding-end, var(--select-check-padding-end, var(--select-item-padding-left, var(--space-inset-control-x))));
++}
++
++.options[data-variant="pill"] .check {
++  color: var(--select-pill-check-color, var(--select-check-color, currentColor));
++}
++
++.options[data-variant="pill"][data-compact] {
++  padding: var(--select-pill-content-padding, 0);
++  border-color: var(--select-pill-content-border-color, var(--dropdown-menu-content-border, var(--input-border)));
++  color: var(--select-pill-content-color, var(--dropdown-menu-content-label, var(--color-text-primary)));
++}
++
++.options[data-variant="pill"][data-compact] .option {
++  padding-inline: var(--select-pill-item-padding-start, var(--dropdown-menu-item-padding-x, var(--space-inset-control-x))) var(--select-pill-item-padding-end, var(--dropdown-menu-item-padding-x, var(--space-inset-control-x)));
++}
++
++.options[data-variant="pill"][data-compact] .option[aria-selected="true"] {
++  padding-inline-end: var(--select-pill-check-padding-end, var(--dropdown-menu-item-padding-x, var(--space-inset-control-x)));
++}
++
++.options[data-variant="pill"][data-compact] .option:not([aria-disabled="true"]):not([aria-selected="true"]):is(:focus, :hover) {
++  background: var(--select-pill-item-hover-background, var(--select-compact-item-hover-background, var(--dropdown-menu-item-sunken, var(--select-item-sunken))));
++}
++
++[data-measure-selects] .measurement {
++  display: none;
++}
++
++[data-compact-selects] .control:has(.select[data-compact-icon]) {
++  gap: 0;
++  font-size: 0;
++}
++
++[data-compact-selects] .select[data-compact-icon],
++[data-compact-selects] .select[data-compact-icon][aria-expanded="true"] {
++  --select-compact: 1;
++  justify-content: center;
++  flex: none;
++  width: var(--button-height, var(--size-control-default));
++  padding: var(--select-compact-padding, 0);
++  border-color: transparent;
++  border-radius: var(--button-radius, var(--radius-control));
++  background: transparent;
++  color: var(--button-ghost-label, var(--color-text-primary));
++  box-shadow: none;
++}
++
++[data-compact-selects] .select[data-compact-icon]:hover {
++  background: var(--button-ghost-background-hover, var(--select-item-sunken));
++}
++
++[data-compact-selects] .select[data-compact-icon]:is(:active, [aria-expanded="true"]) {
++  background: var(--select-open-background, var(--button-active-background, var(--color-surface-selected)));
++  color: var(--select-open-color, var(--button-ghost-label, var(--color-text-primary)));
++}
++
++[data-compact-selects] .select[data-variant="pill"][data-compact-icon]:hover {
++  background: var(--select-pill-hover-background, var(--button-ghost-background-hover, var(--select-item-sunken)));
++  color: var(--select-pill-hover-color, var(--button-ghost-label, var(--color-text-primary)));
++}
++
++[data-compact-selects] .select[data-compact-icon] .value,
++[data-compact-selects] .select[data-compact-icon] .valueSizer,
++[data-compact-selects] .select[data-compact-icon] .chevron {
++  display: none;
++}
++
++[data-compact-selects] .select[data-compact-icon] .compactIcon {
++  display: inline-flex;
++}
++
++[data-compact-selects] .select[data-variant="pill"][data-compact-icon] {
++  padding: var(--select-pill-compact-padding, var(--select-compact-padding, 0));
++  border-color: var(--select-pill-border-color, transparent);
++  border-radius: var(--select-pill-radius);
++  background: var(--select-pill-background, transparent);
++  color: var(--select-pill-color, var(--button-ghost-label, var(--color-text-primary)));
++}
++
++[data-compact-selects] .select[data-variant="pill"][data-compact-icon]:is(:active, [aria-expanded="true"]) {
++  background: var(--select-pill-active-background, var(--select-open-background, var(--button-active-background, var(--color-surface-selected))));
++  color: var(--select-pill-active-color, var(--select-open-color, var(--button-ghost-label, var(--color-text-primary))));
++}
++
++.select[data-variant="icon"] {
++  aspect-ratio: 1;
++  flex-grow: 0;
++  width: auto;
++  justify-content: center;
++  padding: 0;
++  border-color: transparent;
++  border-radius: var(--select-pill-radius);
++  background: transparent;
++  color: var(--button-ghost-label, var(--color-text-primary));
++  box-shadow: none;
++}
++
++.select[data-variant="icon"]:hover {
++  background: var(--button-ghost-background-hover, var(--select-item-sunken));
++}
++
++.select[data-variant="icon"]:is(:active, [aria-expanded="true"]),
++[data-compact-selects] .select[data-variant="icon"][data-compact-icon]:is(:active, [aria-expanded="true"]) {
++  background: var(--select-icon-active-background, var(--select-open-background, var(--button-active-background, var(--color-surface-selected))));
++  color: var(--select-open-color, var(--button-ghost-label, var(--color-text-primary)));
++}
++
++.select[data-variant="icon"] .value,
++.select[data-variant="icon"] .valueSizer,
++.select[data-variant="icon"] .chevron {
++  display: none;
++}
++
++.select[data-variant="icon"] .compactIcon {
++  display: inline-flex;
++}
++
++[data-compact-selects] .select[data-variant="icon"] {
++  flex-grow: 0;
++  width: auto;
++}
++.multiSelect {
++  display: flex;
++  flex-direction: column;
++  width: max-content;
++  min-width: min(var(--multi-select-menu-min-width, 0rem), calc(100vw - var(--space-gap-group)));
++  padding: var(--multi-select-menu-padding, calc(var(--component-spacing-map-x1) + var(--component-spacing-map-hairline)));
++  border-radius: var(--multi-select-menu-radius, var(--radius-surface));
++  overflow: hidden;
++}
++
++.checkboxOptions {
++  min-width: 0;
++  min-height: 0;
++  overflow: auto;
++}
++
++.checkboxOption,
++.checkboxLabel {
++  display: flex;
++  align-items: center;
++  gap: var(--multi-select-item-gap, calc(var(--component-spacing-map-x1) + var(--component-spacing-map-hairline)));
++}
++
++.checkboxOption {
++  position: relative;
++  z-index: 0;
++  box-sizing: border-box;
++  min-width: var(--multi-select-item-min-width, calc(var(--size-control-default) * 5));
++  height: var(--multi-select-item-height, calc(var(--size-control-default) + var(--component-spacing-map-x2)));
++  padding: var(--multi-select-item-padding, 0 calc(var(--component-spacing-map-x2) + var(--border-width-default)));
++  border: var(--multi-select-item-active-outline-width, var(--border-width-default)) solid transparent;
++  border-radius: var(--multi-select-item-radius, var(--radius-control));
++}
++
++.checkboxOption:not(.fixedOption):is(:has(input:enabled), :has([data-reorder-handle])):hover,
++.checkboxOption:not(.fixedOption):is(:has(input:enabled), :has([data-reorder-handle])):focus-within {
++  background: var(--multi-select-item-hover-background, var(--context-menu-checkbox-item-background-highlight, var(--select-item-sunken)));
++  color: var(--multi-select-item-hover-color, var(--context-menu-checkbox-item-label-focus, inherit));
++}
++
++.checkboxOption[data-dragging] {
++  z-index: 1;
++  background: var(--multi-select-item-hover-background, var(--context-menu-checkbox-item-background-highlight, var(--select-item-sunken)));
++  box-shadow: var(--select-content-shadow, var(--overlay-shadow));
++}
++
++.checkboxOption:is(:has(input:enabled), :has([data-reorder-handle])):active,
++.checkboxOption.draggableOption[data-dragging] {
++  background: var(--multi-select-item-active-background, var(--multi-select-item-hover-background, var(--context-menu-checkbox-item-background-highlight, var(--select-item-sunken))));
++  border-color: var(--multi-select-item-active-outline-color, var(--input-border-focus));
++}
++
++.checkboxLabel {
++  flex: 1;
++  align-self: stretch;
++  min-width: 0;
++  cursor: pointer;
++}
++
++.checkboxBox {
++  position: relative;
++  flex: none;
++  width: var(--multi-select-checkbox-size, var(--size-icon));
++  height: var(--multi-select-checkbox-size, var(--size-icon));
++}
++
++.checkboxBox input {
++  appearance: none;
++  position: absolute;
++  inset: 0;
++  box-sizing: border-box;
++  width: 100%;
++  height: 100%;
++  margin: 0;
++  border: var(--multi-select-checkbox-border-width, var(--checkbox-border-width)) solid var(--multi-select-checkbox-border-color, var(--checkbox-border));
++  border-radius: var(--multi-select-checkbox-radius, var(--radius-element));
++  background: var(--multi-select-checkbox-background, var(--checkbox-background));
++  cursor: inherit;
++}
++
++.checkboxBox input:checked,
++.checkboxBox input:indeterminate,
++.checkboxBox input:checked:not(:disabled):hover,
++.checkboxBox input:indeterminate:not(:disabled):hover {
++  border-color: var(--multi-select-checkbox-checked-background, var(--checkbox-background-checked));
++  background: var(--multi-select-checkbox-checked-background, var(--checkbox-background-checked));
++}
++
++.checkboxBox input:not(:disabled):hover {
++  border-color: var(--multi-select-checkbox-hover-border-color, var(--multi-select-checkbox-border-color, var(--checkbox-border)));
++  background: var(--multi-select-checkbox-hover-background, var(--multi-select-checkbox-background, var(--checkbox-background)));
++}
++
++.checkboxBox input:checked:not(:disabled):hover,
++.checkboxBox input:indeterminate:not(:disabled):hover {
++  border-color: var(--multi-select-checkbox-checked-hover-background, var(--multi-select-checkbox-checked-background, var(--checkbox-background-checked)));
++  background: var(--multi-select-checkbox-checked-hover-background, var(--multi-select-checkbox-checked-background, var(--checkbox-background-checked)));
++}
++
++.checkboxBox input:focus-visible {
++  outline: var(--multi-select-focus-width, var(--focus-ring-width)) solid var(--multi-select-focus-color, var(--input-border-focus));
++  outline-offset: var(--focus-ring-offset);
++}
++
++.checkboxBox svg {
++  position: absolute;
++  inset: 0;
++  box-sizing: border-box;
++  width: 100%;
++  height: 100%;
++  padding: var(--multi-select-checkbox-mark-padding, var(--component-spacing-map-hairline));
++  color: var(--multi-select-checkbox-mark-color, var(--color-surface-canvas));
++  opacity: 0;
++  pointer-events: none;
++}
++
++.checkboxBox input:checked:not(:indeterminate) + svg {
++  opacity: 1;
++}
++
++.checkboxBox:has(input:indeterminate)::after {
++  content: "";
++  position: absolute;
++  inset: 50% 25% auto;
++  height: var(--multi-select-checkbox-mixed-mark-height, var(--component-spacing-map-hairline));
++  background: var(--multi-select-checkbox-mark-color, var(--color-surface-canvas));
++  transform: translateY(-50%);
++  pointer-events: none;
++}
++
++.checkboxText {
++  min-width: 0;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.checkboxLabel:has(input:disabled) {
++  opacity: var(--multi-select-disabled-opacity, 0.3);
++  cursor: not-allowed;
++}
++
++.dragHandle {
++  display: block;
++  flex: none;
++  width: var(--multi-select-handle-icon-size, var(--component-spacing-map-x6));
++  height: var(--multi-select-handle-icon-size, var(--component-spacing-map-x6));
++  cursor: grab;
++  touch-action: none;
++}
++
++.checkboxOption.draggableOption:focus-visible {
++  outline: var(--multi-select-focus-width, var(--focus-ring-width)) solid var(--multi-select-focus-color, var(--input-border-focus));
++  outline-offset: calc(var(--focus-ring-width) * -1);
++}
++
++.reorderHandle {
++  opacity: 0;
++}
++
++.checkboxOptions [data-select-option]:hover .reorderHandle,
++.checkboxOptions [data-select-option]:focus-within .reorderHandle,
++.checkboxOptions [data-dragging] .reorderHandle {
++  opacity: 1;
++}
++
++.multiSelect .draggableOption,
++.multiSelect .draggableOption label,
++.multiSelect .draggableOption label span {
++  cursor: grab;
++}
++
++.multiSelect .draggableOption[data-dragging],
++.multiSelect .draggableOption[data-dragging] label,
++.multiSelect .draggableOption[data-dragging] label span {
++  cursor: grabbing;
++}
++
++.multiSelect .fixedOption:hover,
++.multiSelect .fixedOption:focus-within {
++  background: transparent;
++  color: inherit;
++}
++
++.multiSelect .fixedOption,
++.multiSelect .fixedOption * {
++  cursor: default;
++}
++
++@media (hover: none) {
++  .reorderHandle {
++    opacity: 1;
++  }
++}
++
++@media (forced-colors: active) {
++  .checkboxBox input:checked,
++  .checkboxBox input:indeterminate {
++    background: Highlight;
++    border-color: Highlight;
++  }
++
++  .checkboxBox svg {
++    color: HighlightText;
++  }
++
++  .checkboxBox:has(input:indeterminate)::after {
++    background: HighlightText;
++  }
++}
++
++.announcement {
++  position: absolute;
++  width: var(--border-width-default);
++  height: var(--border-width-default);
++  overflow: hidden;
++  clip-path: inset(50%);
++}
+
+diff --git a/packages/select/src/types/IconRenderer.ts b/packages/select/src/types/IconRenderer.ts
+new file mode 100644
+index 0000000..ae10fed
+--- /dev/null
++++ b/packages/select/src/types/IconRenderer.ts
+@@ -0,0 +1,5 @@
++import type { ReactNode } from "react";
++
++export type IconRenderer<Args extends unknown[] = []> =
++  | ((...args: Args) => ReactNode)
++  | readonly [render: (...args: Args) => ReactNode, width: number, height?: number];
+
+diff --git a/packages/select/src/types/MultiSelectCheckboxProps.ts b/packages/select/src/types/MultiSelectCheckboxProps.ts
+new file mode 100644
+index 0000000..70b8971
+--- /dev/null
++++ b/packages/select/src/types/MultiSelectCheckboxProps.ts
+@@ -0,0 +1,3 @@
++import type { ComponentPropsWithRef, ReactNode } from "react";
++
++export type MultiSelectCheckboxProps = ComponentPropsWithRef<"input"> & { children: ReactNode };
+
+diff --git a/packages/select/src/types/MultiSelectDragHandleProps.ts b/packages/select/src/types/MultiSelectDragHandleProps.ts
+new file mode 100644
+index 0000000..0f95d83
+--- /dev/null
++++ b/packages/select/src/types/MultiSelectDragHandleProps.ts
+@@ -0,0 +1,6 @@
++import type { ComponentPropsWithRef } from "react";
++
++export type MultiSelectDragHandleProps = ComponentPropsWithRef<"button"> & {
++  "aria-label": string;
++  "data-reorder-handle": true;
++};
+
+diff --git a/packages/select/src/types/MultiSelectOptionProps.ts b/packages/select/src/types/MultiSelectOptionProps.ts
+new file mode 100644
+index 0000000..68fbd01
+--- /dev/null
++++ b/packages/select/src/types/MultiSelectOptionProps.ts
+@@ -0,0 +1,6 @@
++import type { ComponentPropsWithRef } from "react";
++
++export type MultiSelectOptionProps = ComponentPropsWithRef<"div"> & {
++  "data-select-option": string;
++  "data-dragging"?: true;
++};
+
+diff --git a/packages/select/src/types/MultiSelectProps.ts b/packages/select/src/types/MultiSelectProps.ts
+new file mode 100644
+index 0000000..106522c
+--- /dev/null
++++ b/packages/select/src/types/MultiSelectProps.ts
+@@ -0,0 +1,26 @@
++import type { ComponentPropsWithRef, ComponentPropsWithoutRef, ReactNode } from "react";
++import type { SelectProps } from "./SelectProps";
++import type { SelectOption } from "./SelectOption";
++import type { MultiSelectSelection } from "./MultiSelectSelection";
++import type { MultiSelectCheckboxProps } from "./MultiSelectCheckboxProps";
++import type { MultiSelectOptionProps } from "./MultiSelectOptionProps";
++import type { MultiSelectDragHandleProps } from "./MultiSelectDragHandleProps";
++import type { SelectVariant } from "./SelectVariant";
++
++export type MultiSelectProps = Omit<ComponentPropsWithoutRef<"button">, "value" | "onChange" | "style"> & {
++  options: readonly SelectOption[];
++  value: readonly string[];
++  onChange: (selection: MultiSelectSelection) => void;
++  enableReordering?: boolean;
++  fixedOrder?: readonly string[];
++  allowEmpty?: boolean;
++  focusDialogOnMouseOpen?: boolean;
++  variant?: SelectVariant;
++  renderTrigger?: (props: ComponentPropsWithRef<"button">) => ReactNode;
++  reorderLabel?: (label: string) => string;
++  renderCheckbox?: (props: MultiSelectCheckboxProps) => ReactNode;
++  renderOption?: (props: MultiSelectOptionProps) => ReactNode;
++  renderDragHandle?: (props: MultiSelectDragHandleProps) => ReactNode;
++  portalRoot?: SelectProps["portalRoot"];
++  style?: SelectProps["style"];
++};
+
+diff --git a/packages/select/src/types/MultiSelectSelection.ts b/packages/select/src/types/MultiSelectSelection.ts
+new file mode 100644
+index 0000000..c08f15b
+--- /dev/null
++++ b/packages/select/src/types/MultiSelectSelection.ts
+@@ -0,0 +1,4 @@
++export type MultiSelectSelection = {
++  value: string[];
++  order: string[];
++};
+
+diff --git a/packages/select/src/types/SelectCSSProperties.ts b/packages/select/src/types/SelectCSSProperties.ts
+new file mode 100644
+index 0000000..94acf64
+--- /dev/null
++++ b/packages/select/src/types/SelectCSSProperties.ts
+@@ -0,0 +1,3 @@
++import type { CSSProperties } from "react";
++
++export type SelectCSSProperties = CSSProperties & Record<`--${string}`, string | number>;
+
+diff --git a/packages/select/src/types/SelectOption.ts b/packages/select/src/types/SelectOption.ts
+new file mode 100644
+index 0000000..c8408a7
+--- /dev/null
++++ b/packages/select/src/types/SelectOption.ts
+@@ -0,0 +1,1 @@
++export type SelectOption = { value: string; label: string; disabled?: boolean };
+
+diff --git a/packages/select/src/types/SelectProps.ts b/packages/select/src/types/SelectProps.ts
+new file mode 100644
+index 0000000..5103fc7
+--- /dev/null
++++ b/packages/select/src/types/SelectProps.ts
+@@ -0,0 +1,24 @@
++import type { ComponentProps, ComponentPropsWithoutRef } from "react";
++import type { FloatingPortal } from "@floating-ui/react";
++import type { SelectOption } from "./SelectOption";
++import type { SelectCSSProperties } from "./SelectCSSProperties";
++import type { IconRenderer } from "./IconRenderer";
++import type { SelectVariant } from "./SelectVariant";
++
++export type SelectProps = Omit<ComponentPropsWithoutRef<"button">, "value" | "defaultValue" | "onChange" | "children" | "style"> & {
++  options: readonly SelectOption[];
++  value?: string;
++  defaultValue?: string;
++  onValueChange?: (value: string) => void;
++  placeholder?: string;
++  variant?: SelectVariant;
++  fitToOptions?: boolean;
++  attachMenu?: boolean;
++  menuClassName?: string;
++  renderCompactIcon?: IconRenderer;
++  renderCheckIcon?: IconRenderer;
++  renderChevronIcon?: IconRenderer;
++  portalRoot?: ComponentProps<typeof FloatingPortal>["root"];
++  style?: SelectCSSProperties;
++};
++
+
+diff --git a/packages/select/src/types/SelectVariant.ts b/packages/select/src/types/SelectVariant.ts
+new file mode 100644
+index 0000000..afcb679
+--- /dev/null
++++ b/packages/select/src/types/SelectVariant.ts
+@@ -0,0 +1,1 @@
++export type SelectVariant = "default" | "pill" | "icon";
+
+diff --git a/packages/select/src/types/css-modules.d.ts b/packages/select/src/types/css-modules.d.ts
+new file mode 100644
+index 0000000..38f6005
+--- /dev/null
++++ b/packages/select/src/types/css-modules.d.ts
+@@ -0,0 +1,6 @@
++declare module "*.module.css" {
++  const classes: Readonly<Record<string, string>>;
++  export default classes;
++}
++
++declare module "*.css" {}
+
+diff --git a/packages/select/src/types/index.ts b/packages/select/src/types/index.ts
+new file mode 100644
+index 0000000..4016f75
+--- /dev/null
++++ b/packages/select/src/types/index.ts
+@@ -0,0 +1,10 @@
++export type { SelectCSSProperties } from "./SelectCSSProperties";
++export type { SelectOption } from "./SelectOption";
++export type { SelectProps } from "./SelectProps";
++export type { SelectVariant } from "./SelectVariant";
++export type { IconRenderer } from "./IconRenderer";
++export type { MultiSelectProps } from "./MultiSelectProps";
++export type { MultiSelectSelection } from "./MultiSelectSelection";
++export type { MultiSelectCheckboxProps } from "./MultiSelectCheckboxProps";
++export type { MultiSelectOptionProps } from "./MultiSelectOptionProps";
++export type { MultiSelectDragHandleProps } from "./MultiSelectDragHandleProps";
+
+diff --git a/packages/select/src/utils/resolveIconRenderer.ts b/packages/select/src/utils/resolveIconRenderer.ts
+new file mode 100644
+index 0000000..aa5648c
+--- /dev/null
++++ b/packages/select/src/utils/resolveIconRenderer.ts
+@@ -0,0 +1,12 @@
++import type { IconRenderer } from "../types/IconRenderer";
++
++export function resolveIconRenderer<Args extends unknown[]>(icon: IconRenderer<Args> | undefined) {
++  if (!icon) return undefined;
++  if (typeof icon === "function") return { render: icon, style: undefined };
++  const [render, width, suppliedHeight] = icon;
++  const height = suppliedHeight ?? width;
++  if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) {
++    throw new RangeError("Icon dimensions must be positive finite numbers");
++  }
++  return { render, style: { width, height } };
++}
+
+diff --git a/packages/select/tests/components.test.tsx b/packages/select/tests/components.test.tsx
+new file mode 100644
+index 0000000..53215e7
+--- /dev/null
++++ b/packages/select/tests/components.test.tsx
+@@ -0,0 +1,78 @@
++import assert from "node:assert/strict";
++import test from "node:test";
++import { renderToStaticMarkup } from "react-dom/server";
++import type { ComponentProps } from "react";
++import { Icon, Theme, useResponsiveSelects as designSystemResponsiveSelects } from "@busmap/design-system";
++import { Field, Select, useResponsiveSelects } from "@busmap/select";
++
++test("the select package keeps exporting the design-system responsive select hook", () => {
++  assert.equal(useResponsiveSelects, designSystemResponsiveSelects);
++});
++
++test("floating select exposes its label, selected value, form value and disabled state", () => {
++  const html = renderToStaticMarkup(<Theme><Field>Window<Select aria-label="Window" name="window" disabled defaultValue="2"
++    options={[{ value: "2", label: "2 hours" }]} /></Field></Theme>);
++  assert.match(html, /<label/);
++  assert.match(html, /<input(?=[^>]*type="hidden")(?=[^>]*name="window")(?=[^>]*disabled="")(?=[^>]*value="2")/);
++  assert.match(html, /<button[^>]*aria-label="Window"[^>]*disabled=""/);
++  assert.match(html, /aria-haspopup="listbox"/);
++  assert.match(html, /data-fit-to-options="true"/);
++  assert.match(html, /data-attach-menu="true"/);
++  assert.match(html, />2 hours<\/span>/);
++  assert.doesNotMatch(html, /<select/);
++});
++
++test("select can size to its widest option and attach its menu", () => {
++  const html = renderToStaticMarkup(<Theme><Select aria-label="Route" defaultValue="short"
++    options={[
++      { value: "short", label: "Route" },
++      { value: "long", label: "A substantially longer route" },
++    ]} /></Theme>);
++  assert.match(html, /data-fit-to-options="true"/);
++  assert.match(html, /data-attach-menu="true"/);
++  assert.match(html, /A substantially longer route/);
++  assert.match(html, /aria-hidden="true"[^>]*>A substantially longer route/);
++});
++
++test("compact selects render the caller-provided icon", () => {
++  const html = renderToStaticMarkup(<Select aria-label="Time window"
++    renderCompactIcon={() => <Icon name="clock" />} options={[{ value: "2", label: "2 hours" }]} />);
++  assert.match(html, /data-compact-icon=""/);
++  assert.match(html, /m6 9 6 6 6-6/);
++  assert.match(html, /M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18/);
++});
++
++test("compact icon dimensions can be square or rectangular", () => {
++  const icon = () => <svg width={18} height={20}><path d="M4 12h16" /></svg>;
++  const render = (renderCompactIcon: ComponentProps<typeof Select>["renderCompactIcon"]) =>
++    renderToStaticMarkup(<Select aria-label="Time window" options={[]} variant="pill" renderCompactIcon={renderCompactIcon} />);
++  const natural = render(icon);
++  assert.doesNotMatch(natural, /data-size-override/);
++  assert.match(natural, /<svg width="18" height="20"/);
++  assert.match(render([icon, 24]), /data-size-override="" style="width:24px;height:24px"/);
++  assert.match(render([icon, 24, 32]), /data-size-override="" style="width:24px;height:32px"/);
++  assert.throws(() => render([icon, 0]), /Icon dimensions must be positive finite numbers/);
++  assert.throws(() => render([icon, 24, Number.NaN]), /Icon dimensions must be positive finite numbers/);
++});
++
++test("pill selects use the compact icon before the value and detach the menu", () => {
++  const html = renderToStaticMarkup(<Select aria-label="Time window" variant="pill" defaultValue="2"
++    renderCompactIcon={() => <Icon name="zoomIn" />} options={[{ value: "2", label: "2 hours" }]} />);
++  assert.match(html, /data-variant="pill"/);
++  assert.doesNotMatch(html, /data-attach-menu/);
++  assert.ok(html.indexOf("M13 3a8") < html.indexOf(">2 hours</span>"));
++  assert.match(html, /aria-hidden="true"><svg/);
++});
++
++test("selects forward custom chevron renderers", () => {
++  const icon = () => <span data-custom-chevron>custom</span>;
++  const select = renderToStaticMarkup(<Select options={[]} renderChevronIcon={icon} />);
++  assert.match(select, /aria-hidden="true"><span data-custom-chevron="true">custom/);
++  assert.doesNotMatch(select, /m6 9 6 6 6-6/);
++});
++
++test("selects reject invalid sized icon renderers", () => {
++  const icon = () => <svg width={12} height={14}><path d="M4 12h16" /></svg>;
++  assert.throws(() => renderToStaticMarkup(<Select options={[]} renderCheckIcon={[icon, -1]} />),
++    /Icon dimensions must be positive finite numbers/);
++});
+
+diff --git a/packages/select/tests/rtl-alignment-browser.test.mjs b/packages/select/tests/rtl-alignment-browser.test.mjs
+new file mode 100644
+index 0000000..cef230f
+--- /dev/null
++++ b/packages/select/tests/rtl-alignment-browser.test.mjs
+@@ -0,0 +1,527 @@
++import assert from "node:assert/strict";
++import test from "node:test";
++
++const endpoint = process.env.BROWSER_CDP_URL ?? "http://127.0.0.1:9334";
++const appUrl = process.env.APP_TEST_URL ?? "http://127.0.0.1:5173/";
++assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(new URL(endpoint).hostname));
++assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(new URL(appUrl).hostname));
++
++test("RTL select menus avoid transformed edges and right-side overflow at 100% zoom", async () => {
++  const targets = await (await fetch(`${endpoint}/json/list`)).json();
++  const target = targets.find(item => item.type === "page");
++  assert.ok(target, "Open a browser page with remote debugging enabled");
++  const socket = new WebSocket(target.webSocketDebuggerUrl);
++  await new Promise(resolve => socket.addEventListener("open", resolve, { once: true }));
++  let id = 0;
++  const pending = new Map();
++  socket.addEventListener("message", ({ data }) => {
++    const message = JSON.parse(data);
++    const request = pending.get(message.id);
++    if (!request) return;
++    pending.delete(message.id);
++    if (message.error) request.reject(new Error(JSON.stringify(message.error)));
++    else request.resolve(message.result);
++  });
++  const call = (method, params) => new Promise((resolve, reject) => {
++    pending.set(++id, { resolve, reject });
++    socket.send(JSON.stringify({ id, method, params }));
++  });
++  const evaluate = async expression => {
++    const result = await call("Runtime.evaluate", {
++      expression, awaitPromise: true, returnByValue: true,
++    });
++    if (result.exceptionDetails) throw new Error(result.result?.description ?? "Browser evaluation failed");
++    return result.result.value;
++  };
++
++  try {
++    await call("Emulation.setDeviceMetricsOverride", {
++      width: 1280, height: 800, deviceScaleFactor: 1, mobile: false,
++    });
++    const url = new URL(appUrl);
++    url.searchParams.set("lang", "he");
++    await call("Page.enable");
++    const loaded = new Promise((resolve, reject) => {
++      const timeout = setTimeout(() => {
++        socket.removeEventListener("message", onMessage);
++        reject(new Error("Page did not load"));
++      }, 15000);
++      const onMessage = ({ data }) => {
++        if (JSON.parse(data).method !== "Page.loadEventFired") return;
++        clearTimeout(timeout);
++        socket.removeEventListener("message", onMessage);
++        resolve();
++      };
++      socket.addEventListener("message", onMessage);
++    });
++    await call("Page.navigate", { url: url.href });
++    await loaded;
++    await call("Page.bringToFront");
++    await evaluate(`(async () => {
++      for (let i = 0; i < 120 && !document.querySelector('[aria-label="Sort by"]'); i++) {
++        await new Promise(resolve => setTimeout(resolve, 25));
++      }
++      const resources = performance.getEntriesByType("resource").map(entry => entry.name);
++      const { default: React } = await import(resources.find(url => /\\/react\\.js\\?/.test(url)));
++      const { createRoot } = (await import(resources.find(url => /\\/react-dom_client\\.js\\?/.test(url)))).default;
++      const { Select } = await import(resources.find(url => /\\/select\\/src\\/components\\/Select\\.tsx/.test(url)));
++      const { Button } = await import(resources.find(url => /\\/Button\\/Button\\.tsx/.test(url)));
++      const host = document.createElement("div");
++      host.id = "select-color-test";
++      host.style.cssText = "position:fixed;top:8px;left:8px;z-index:20000";
++      host.style.setProperty("--button-active-background", "#0c2238");
++      const externalStyles = document.createElement("style");
++      externalStyles.id = "select-external-button-padding";
++      externalStyles.textContent = "button { padding: 21px; }";
++      document.head.append(externalStyles);
++      document.body.append(host);
++      window.selectColorTestRoot = createRoot(host);
++      window.selectColorTestRoot.render(React.createElement("div", null, ["default", "pill"].map(variant =>
++        React.createElement(Select, {
++          key: variant, variant, "aria-label": "test-" + variant,
++          options: [{ value: "a", label: "A" }, { value: "b", label: "B" }], defaultValue: "a",
++          renderCompactIcon: () => React.createElement("svg", {
++            viewBox: "0 0 24 24", width: 16, height: 16, fill: "none", stroke: "currentColor", strokeWidth: 2,
++          }, React.createElement("path", { d: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z" })),
++        })), React.createElement(Button, { variant: "active", "aria-label": "test-active-button" }, "Active")));
++      await new Promise(resolve => setTimeout(resolve, 100));
++    })()`);
++    const chevronPaths = await evaluate(`["default", "pill"].map(variant =>
++      document.querySelector('[aria-label="test-' + variant + '"] > svg path').getAttribute("d"))`);
++    assert.equal(chevronPaths[1], chevronPaths[0]);
++    const triggerPadding = await evaluate(`(() => {
++      const host = document.querySelector("#select-color-test");
++      const read = trigger => {
++        const style = getComputedStyle(trigger);
++        return [style.paddingBlockStart, style.paddingInlineStart];
++      };
++      const normal = host.querySelector('[aria-label="test-default"]');
++      const pill = host.querySelector('[aria-label="test-pill"]');
++      const initial = [read(normal), read(pill)];
++      for (const trigger of [normal, pill]) {
++        trigger.style.setProperty("--select-trigger-padding-block", "4px");
++        trigger.style.setProperty("--select-trigger-padding-x", "13px");
++        trigger.style.setProperty("--select-compact-padding", "3px");
++      }
++      const shared = [read(normal), read(pill)];
++      pill.style.setProperty("--select-pill-trigger-padding-block", "7px");
++      pill.style.setProperty("--select-pill-trigger-padding-x", "17px");
++      pill.style.setProperty("--select-pill-compact-padding", "5px");
++      const variant = [read(normal), read(pill)];
++      host.setAttribute("data-compact-selects", "");
++      const compact = [read(normal), read(pill)];
++      host.removeAttribute("data-compact-selects");
++      normal.removeAttribute("style");
++      pill.removeAttribute("style");
++      document.querySelector("#select-external-button-padding").remove();
++      return { initial, shared, variant, compact };
++    })()`);
++    assert.equal(triggerPadding.initial[0][0], "0px");
++    assert.equal(triggerPadding.initial[1][0], "0px");
++    assert.deepEqual(triggerPadding.shared, [["4px", "13px"], ["4px", "13px"]]);
++    assert.deepEqual(triggerPadding.variant, [["4px", "13px"], ["7px", "17px"]]);
++    assert.deepEqual(triggerPadding.compact, [["3px", "3px"], ["5px", "5px"]]);
++    const sampleColors = async variant => {
++      await call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
++      await evaluate(`document.querySelector('[aria-label="test-${variant}"]').click()`);
++      await evaluate(`new Promise(resolve => setTimeout(resolve, 100))`);
++      const selected = await evaluate(`(() => {
++        const trigger = document.querySelector('[aria-label="test-${variant}"]');
++        const menu = document.querySelector('[aria-label="test-${variant}"][role="listbox"]');
++        const option = menu.querySelector('[aria-selected="true"]');
++        const colors = element => [getComputedStyle(element).backgroundColor, getComputedStyle(element).color];
++        return { trigger: colors(trigger), border: getComputedStyle(trigger).borderTopColor, selected: colors(option) };
++      })()`);
++      const selectedPosition = await evaluate(`(() => {
++        const rect = document.querySelector('[aria-label="test-${variant}"][role="listbox"] [aria-selected="true"]').getBoundingClientRect();
++        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
++      })()`);
++      await call("Input.dispatchMouseEvent", { type: "mouseMoved", ...selectedPosition });
++      selected.selectedHover = await evaluate(`(() => {
++        const style = getComputedStyle(document.querySelector('[aria-label="test-${variant}"][role="listbox"] [aria-selected="true"]'));
++        return [style.backgroundColor, style.color];
++      })()`);
++      const position = await evaluate(`(() => {
++        const option = document.querySelector('[aria-label="test-${variant}"][role="listbox"] [aria-selected="false"]');
++        const rect = option.getBoundingClientRect();
++        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
++      })()`);
++      await call("Input.dispatchMouseEvent", { type: "mouseMoved", ...position });
++      selected.hover = await evaluate(`(() => {
++        const style = getComputedStyle(document.querySelector('[aria-label="test-${variant}"][role="listbox"] [aria-selected="false"]'));
++        return [style.backgroundColor, style.color];
++      })()`);
++      await evaluate(`document.querySelector('[aria-label="test-${variant}"]').click()`);
++      await evaluate(`new Promise(resolve => setTimeout(resolve, 50))`);
++      return selected;
++    };
++    let normalColors;
++    try {
++      for (const compact of [false, true]) {
++        await evaluate(`document.querySelector("#select-color-test").toggleAttribute("data-compact-selects", ${compact})`);
++        const colors = await sampleColors("default");
++        const pillColors = await sampleColors("pill");
++        assert.deepEqual(pillColors.selected, colors.selected);
++        assert.deepEqual(pillColors.selectedHover, colors.selectedHover);
++        assert.deepEqual(pillColors.hover, colors.hover);
++        const activeButtonBackground = await evaluate(`getComputedStyle(document.querySelector('[aria-label="test-active-button"]')).backgroundColor`);
++        assert.equal(activeButtonBackground, "rgb(12, 34, 56)");
++        assert.equal(pillColors.trigger[0], activeButtonBackground);
++        assert.equal(pillColors.border, "rgba(0, 0, 0, 0)");
++        if (!compact) normalColors = colors;
++
++        const overrides = await evaluate(`(async () => {
++          const trigger = document.querySelector('[aria-label="test-pill"]');
++          trigger.style.setProperty("--select-pill-active-background", "#123456");
++          trigger.style.setProperty("--select-pill-active-color", "#abcdef");
++          trigger.style.setProperty("--select-pill-trigger-padding-x", "13px");
++          trigger.style.setProperty("--select-pill-compact-padding", "3px");
++          trigger.click();
++          await new Promise(resolve => setTimeout(resolve, 100));
++          const menu = document.querySelector('[aria-label="test-pill"][role="listbox"]');
++          for (const [name, value] of Object.entries({
++            "--select-pill-content-padding": "7px",
++            "--select-pill-content-background": "#123456",
++            "--select-pill-content-color": "#abcdef",
++            "--select-pill-item-padding-block": "5px",
++            "--select-pill-item-padding-start": "9px",
++            "--select-pill-item-padding-end": "11px",
++            "--select-pill-check-padding-end": "4px",
++            "--select-pill-item-selected-background": "#234567",
++            "--select-pill-item-selected-color": "#fedcba",
++            "--select-pill-item-hover-background": "#345678",
++            "--select-pill-item-hover-color": "#abcdef",
++          })) menu.style.setProperty(name, value);
++          const selected = menu.querySelector('[aria-selected="true"]');
++          const other = menu.querySelector('[aria-selected="false"]');
++          other.focus();
++          const read = element => {
++            const style = getComputedStyle(element);
++            return [style.backgroundColor, style.color, style.paddingTop, style.paddingInlineStart, style.paddingInlineEnd];
++          };
++          const result = { trigger: read(trigger), menu: read(menu), selected: read(selected), hover: read(other) };
++          menu.style.removeProperty("--select-pill-item-selected-color");
++          menu.style.setProperty("--select-item-selected-color", "#456789");
++          menu.style.setProperty("--select-pill-item-color", "#56789a");
++          result.pillItemColor = getComputedStyle(selected).color;
++          trigger.click();
++          await new Promise(resolve => setTimeout(resolve, 50));
++          trigger.removeAttribute("style");
++          return result;
++        })()`);
++        assert.deepEqual(overrides.trigger.slice(0, 2), ["rgb(18, 52, 86)", "rgb(171, 205, 239)"]);
++        assert.equal(overrides.trigger[3], compact ? "3px" : "13px");
++        assert.deepEqual(overrides.menu.slice(0, 3), ["rgb(18, 52, 86)", "rgb(171, 205, 239)", "7px"]);
++        assert.deepEqual(overrides.selected, ["rgb(35, 69, 103)", "rgb(254, 220, 186)", "5px", "9px", "4px"]);
++        assert.deepEqual(overrides.hover, ["rgb(52, 86, 120)", "rgb(171, 205, 239)", "5px", "9px", "11px"]);
++        assert.equal(overrides.pillItemColor, "rgb(86, 120, 154)");
++
++        const sharedOverrides = await evaluate(`(async () => {
++          const trigger = document.querySelector('[aria-label="test-default"]');
++          trigger.click();
++          await new Promise(resolve => setTimeout(resolve, 100));
++          const menu = document.querySelector('[aria-label="test-default"][role="listbox"]');
++          menu.style.setProperty("--select-item-selected-background", "#123456");
++          menu.style.setProperty("--select-compact-item-hover-background", "#234567");
++          const selected = menu.querySelector('[aria-selected="true"]');
++          const other = menu.querySelector('[aria-selected="false"]');
++          other.focus();
++          const result = [getComputedStyle(selected).backgroundColor, getComputedStyle(other).backgroundColor];
++          trigger.click();
++          await new Promise(resolve => setTimeout(resolve, 50));
++          return result;
++        })()`);
++        assert.equal(sharedOverrides[0], "rgb(18, 52, 86)");
++        if (compact) assert.equal(sharedOverrides[1], "rgb(35, 69, 103)");
++      }
++    } finally {
++      await evaluate(`window.selectColorTestRoot.unmount(); document.querySelector("#select-color-test").remove()`);
++    }
++    const geometries = await evaluate(`(async () => {
++      const pause = () => new Promise(resolve => setTimeout(resolve, 25));
++      const labels = ["Sort by", "טווח זמן", "ערכת נושא", "שפה"];
++      const geometries = [];
++      for (let attempt = 0; attempt < 120; attempt++) {
++        if (document.documentElement.lang !== "he") {
++          await pause();
++          continue;
++        }
++        const triggers = labels.map(label =>
++          document.querySelector('[aria-label="' + label + '"]')
++        );
++        if (triggers.every(Boolean)) {
++          for (const trigger of triggers) {
++            const restingBackground = getComputedStyle(trigger).backgroundColor;
++            trigger.focus();
++            const focusedBackground = getComputedStyle(trigger).backgroundColor;
++            trigger.blur();
++            trigger.click();
++            let menu;
++            for (let menuAttempt = 0; menuAttempt < 40; menuAttempt++) {
++              menu = document.querySelector('[role="listbox"]');
++              if (menu) break;
++              await pause();
++            }
++            if (!menu) throw new Error("Listbox did not open for " + trigger.getAttribute("aria-label"));
++            const triggerRect = trigger.getBoundingClientRect();
++            const menuRect = menu.getBoundingClientRect();
++            const icon = trigger.querySelector("span svg");
++            const selected = menu.querySelector('[role="option"][aria-selected="true"]');
++            if (trigger.dataset.variant === "pill") menu.querySelector('[role="option"]').focus();
++            geometries.push({
++              label: trigger.getAttribute("aria-label"),
++              direction: getComputedStyle(document.documentElement).direction,
++              devicePixelRatio: window.devicePixelRatio,
++              triggerRight: triggerRect.right,
++              menuRight: menuRect.right,
++              transform: getComputedStyle(menu).transform,
++              translate: getComputedStyle(menu).translate,
++              variant: trigger.dataset.variant,
++              menuVariant: menu.dataset.variant,
++              attached: trigger.hasAttribute("data-attach-menu"),
++              iconVisible: icon && getComputedStyle(icon.parentElement).display !== "none",
++              selectedHasCheck: !!selected?.querySelector("svg"),
++              selectedBackground: selected && getComputedStyle(selected).backgroundColor,
++              restingBackground,
++              focusedBackground,
++              triggerBackground: getComputedStyle(trigger).backgroundColor,
++              triggerImage: getComputedStyle(trigger).backgroundImage
++            });
++            if (trigger.dataset.variant === "pill") {
++              menu.querySelectorAll('[role="option"]')[2].click();
++              await pause();
++              geometries[geometries.length - 1].chosenValue = Array.from(trigger.querySelectorAll("span"))
++                .find(span => !span.hasAttribute("aria-hidden") && span.childElementCount === 0)?.textContent;
++            } else {
++              trigger.click();
++            }
++            await pause();
++          }
++          return geometries;
++        }
++        await pause();
++      }
++      throw new Error("Hebrew select triggers did not render");
++    })()`);
++
++    assert.equal(geometries.length, 4);
++    for (const geometry of geometries) {
++      assert.equal(geometry.direction, "rtl");
++      assert.equal(geometry.devicePixelRatio, 1);
++      assert.equal(geometry.transform, "none");
++      assert.equal(geometry.translate, "none");
++      assert.ok(
++        geometry.menuRight <= geometry.triggerRight + 0.01,
++        `${geometry.label} menu extends ${geometry.menuRight - geometry.triggerRight}px past the trigger`,
++      );
++      if (geometry.label === "טווח זמן") {
++        assert.equal(geometry.variant, "pill");
++        assert.equal(geometry.menuVariant, "pill");
++        assert.equal(geometry.attached, false);
++        assert.equal(geometry.iconVisible, true);
++        assert.equal(geometry.selectedHasCheck, true);
++        assert.equal(geometry.selectedBackground, normalColors.selected[0]);
++        assert.equal(geometry.restingBackground, "rgba(0, 0, 0, 0)");
++        assert.equal(geometry.focusedBackground, geometry.restingBackground);
++        assert.equal(geometry.triggerBackground, geometry.selectedBackground);
++        assert.notEqual(geometry.triggerImage, "none");
++        assert.ok(geometry.chosenValue.includes("שלוש שעות"));
++      }
++    }
++    const iconSizes = await evaluate(`(async () => {
++      const resources = performance.getEntriesByType("resource").map(entry => entry.name);
++      const reactUrl = resources.find(url => /\\/react\\.js\\?/.test(url));
++      const clientUrl = resources.find(url => /\\/react-dom_client\\.js\\?/.test(url));
++      const selectUrl = resources.find(url => /\\/select\\/src\\/components\\/Select\\.tsx/.test(url));
++      if (!reactUrl || !clientUrl || !selectUrl) throw new Error("Select test modules are unavailable");
++      const { default: React } = await import(reactUrl);
++      const { createRoot } = (await import(clientUrl)).default;
++      const { Select } = await import(selectUrl);
++      const host = document.createElement("div");
++      host.style.setProperty("--select-size", "16px");
++      document.body.append(host);
++      const root = createRoot(host);
++      try {
++        const svg = (props = {}) => React.createElement("svg",
++          { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, ...props },
++          React.createElement("path", { d: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z" }));
++        const cases = [
++          ["natural", () => svg({ width: 18, height: 20 })],
++          ["styled", () => svg({ style: { width: 26, height: 22 } })],
++          ["fallback", () => svg()],
++          ["square", [() => svg({ width: 18, height: 20 }), 24]],
++          ["rectangle", [() => svg({ width: 18, height: 20 }), 24, 32]],
++          ["compact", [() => svg({ width: 18, height: 20 }), 24]],
++        ];
++        root.render(React.createElement("div", null, cases.map(([name, icon]) =>
++          React.createElement("div", { key: name, "data-compact-selects": name === "compact" ? "" : undefined },
++            React.createElement(Select, {
++              "aria-label": name, variant: "pill", options: [{ value: "2", label: "2 hours" }],
++              defaultValue: "2", renderCompactIcon: icon,
++              renderChevronIcon: name === "square" ? [() => svg({ width: 10, height: 12 }), 20, 22] : undefined,
++              renderCheckIcon: name === "square" ? [() => svg({ width: 10, height: 12 }), 14, 18] : undefined,
++              style: name === "square" || name === "compact"
++                ? { "--select-pill-active-background": "#123456", "--select-pill-active-color": "#fedcba" } : undefined
++            })))));
++        await new Promise(resolve => setTimeout(resolve, 100));
++        const sizes = cases.map(([name]) => {
++          const trigger = host.querySelector('[aria-label="' + name + '"]');
++          const wrapper = trigger.querySelector("span");
++          const icon = wrapper.querySelector("svg");
++          const label = trigger.querySelector("span:not([aria-hidden])");
++          const wrapperRect = wrapper.getBoundingClientRect();
++          const iconRect = icon.getBoundingClientRect();
++          const labelRect = label.getBoundingClientRect();
++          return {
++            name, wrapper: [wrapperRect.width, wrapperRect.height], icon: [iconRect.width, iconRect.height],
++            aligned: Math.abs((wrapperRect.top + wrapperRect.bottom) - (labelRect.top + labelRect.bottom)) < 1,
++            chevron: (() => {
++              const rect = trigger.querySelector(":scope > svg, :scope > span:last-child > svg").getBoundingClientRect();
++              return [rect.width, rect.height];
++            })()
++          };
++        });
++        const square = host.querySelector('[aria-label="square"]');
++        square.focus();
++        const focused = [getComputedStyle(square).backgroundColor, getComputedStyle(square).color];
++        square.click();
++        await new Promise(resolve => setTimeout(resolve, 100));
++        const open = [getComputedStyle(square).backgroundColor, getComputedStyle(square).color];
++        const check = document.querySelector('[role="listbox"] [aria-selected="true"] span[aria-hidden] > svg');
++        if (!check) throw new Error("Selected option check icon did not render");
++        const checkRect = check.getBoundingClientRect();
++        square.click();
++        const compact = host.querySelector('[aria-label="compact"]');
++        compact.focus();
++        const compactFocused = [getComputedStyle(compact).backgroundColor, getComputedStyle(compact).color];
++        compact.click();
++        await new Promise(resolve => setTimeout(resolve, 100));
++        const compactOpen = [getComputedStyle(compact).backgroundColor, getComputedStyle(compact).color];
++        return { sizes, check: [checkRect.width, checkRect.height], focused, open, compactFocused, compactOpen };
++      } finally {
++        root.unmount();
++        host.remove();
++      }
++    })()`);
++    for (const [index, dimensions] of [[18, 20], [26, 22], [16, 16], [24, 24], [24, 32], [24, 24]].entries()) {
++      const size = iconSizes.sizes[index];
++      assert.deepEqual(size.wrapper, dimensions, size.name);
++      assert.deepEqual(size.icon, dimensions, size.name);
++      if (size.name !== "compact") {
++        assert.equal(size.aligned, true, size.name);
++        assert.deepEqual(size.chevron, size.name === "square" ? [20, 22] : [16, 16], size.name);
++      }
++    }
++    assert.deepEqual(iconSizes.check, [14, 18]);
++    for (const colors of [iconSizes.open, iconSizes.compactOpen]) {
++      assert.deepEqual(colors, ["rgb(18, 52, 86)", "rgb(254, 220, 186)"]);
++    }
++    assert.equal(iconSizes.focused[0], "rgba(0, 0, 0, 0)");
++    assert.equal(iconSizes.compactFocused[0], "rgba(0, 0, 0, 0)");
++    const verifyHoverDefaults = async compact => {
++      await evaluate(`(() => {
++        const host = document.createElement("div");
++        host.id = "hover-comparison";
++        host.style.cssText = "position:fixed;top:8px;left:8px;z-index:20000;display:flex;gap:8px";
++        host.style.setProperty("--input-background", "#112233");
++        host.style.setProperty("--input-text", "#abcdef");
++        host.style.setProperty("--button-ghost-background-hover", "#aa3344");
++        host.style.setProperty("--button-ghost-label", "#123456");
++        if (${compact}) host.setAttribute("data-compact-selects", "");
++        for (const label of ["Sort by", "טווח זמן"]) {
++          const trigger = document.querySelector('[aria-label="' + label + '"]').cloneNode(true);
++          trigger.removeAttribute("id");
++          trigger.removeAttribute("style");
++          trigger.setAttribute("aria-expanded", "false");
++          host.append(trigger);
++        }
++        document.activeElement?.blur();
++        document.body.append(host);
++      })()`);
++      try {
++        const colors = [];
++        for (const index of [0, 1]) {
++          const position = await evaluate(`(() => {
++            const rect = document.querySelector("#hover-comparison").children[${index}].getBoundingClientRect();
++            return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
++          })()`);
++          await call("Input.dispatchMouseEvent", { type: "mouseMoved", ...position });
++          colors.push(await evaluate(`(() => {
++            const style = getComputedStyle(document.querySelector("#hover-comparison").children[${index}]);
++            return [style.backgroundColor, style.color];
++          })()`));
++        }
++        assert.deepEqual(colors[1], colors[0]);
++        assert.deepEqual(colors[1], compact
++          ? ["rgb(170, 51, 68)", "rgb(18, 52, 86)"]
++          : ["rgb(17, 34, 51)", "rgb(171, 205, 239)"]);
++        const override = await evaluate(`(() => {
++          const trigger = document.querySelector("#hover-comparison").children[1];
++          trigger.style.setProperty("--select-pill-hover-background", "#778899");
++          const background = getComputedStyle(trigger).backgroundColor;
++          trigger.style.setProperty("--select-pill-hover-color", "#fedcba");
++          return [background, getComputedStyle(trigger).color];
++        })()`);
++        assert.deepEqual(override, ["rgb(119, 136, 153)", "rgb(254, 220, 186)"]);
++      } finally {
++        await evaluate(`document.querySelector("#hover-comparison").remove()`);
++        await call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
++      }
++    };
++    await verifyHoverDefaults(false);
++    await verifyHoverDefaults(true);
++    const verifyPillHover = async () => {
++      const position = await evaluate(`(async () => {
++        const trigger = document.querySelector('[aria-label="טווח זמן"]');
++        if (trigger.getAttribute("aria-expanded") === "true") trigger.click();
++        await new Promise(resolve => setTimeout(resolve, 50));
++        trigger.blur();
++        trigger.style.setProperty("--select-pill-hover-background", "#123456");
++        trigger.style.setProperty("--select-pill-hover-color", "#fedcba");
++        const rect = trigger.getBoundingClientRect();
++        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
++      })()`);
++      await call("Input.dispatchMouseEvent", { type: "mouseMoved", ...position });
++      const colors = await evaluate(`(() => {
++        const trigger = document.querySelector('[aria-label="טווח זמן"]');
++        const hover = [getComputedStyle(trigger).backgroundColor, getComputedStyle(trigger).color];
++        trigger.focus();
++        const focused = [getComputedStyle(trigger).backgroundColor, getComputedStyle(trigger).color];
++        trigger.blur();
++        trigger.style.removeProperty("--select-pill-hover-background");
++        trigger.style.removeProperty("--select-pill-hover-color");
++        return { hover, focused };
++      })()`);
++      assert.deepEqual(colors.hover, ["rgb(18, 52, 86)", "rgb(254, 220, 186)"]);
++      assert.deepEqual(colors.focused, colors.hover);
++      await call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
++    };
++    await verifyPillHover();
++    await call("Emulation.setDeviceMetricsOverride", {
++      width: 260, height: 800, deviceScaleFactor: 1, mobile: false,
++    });
++    const compact = await evaluate(`(async () => {
++      const trigger = document.querySelector('[aria-label="טווח זמן"]');
++      for (let attempt = 0; attempt < 40 && !trigger.closest("[data-compact-selects]"); attempt++) {
++        await new Promise(resolve => setTimeout(resolve, 25));
++      }
++      const compact = !!trigger.closest("[data-compact-selects]");
++      trigger.blur();
++      const resting = getComputedStyle(trigger).backgroundColor;
++      trigger.focus();
++      const focused = getComputedStyle(trigger).backgroundColor;
++      trigger.click();
++      await new Promise(resolve => setTimeout(resolve, 50));
++      const open = getComputedStyle(trigger).backgroundColor;
++      return { compact, resting, focused, open, expanded: trigger.getAttribute("aria-expanded") };
++    })()`);
++    assert.equal(compact.compact, true);
++    assert.equal(compact.resting, "rgba(0, 0, 0, 0)");
++    assert.equal(compact.focused, "rgba(0, 0, 0, 0)");
++    assert.equal(compact.open, geometries.find(geometry => geometry.label === "טווח זמן").selectedBackground);
++    assert.equal(compact.expanded, "true");
++    await verifyPillHover();
++  } finally {
++    socket.close();
++  }
++});
+
+diff --git a/packages/select/tests/test-components.mjs b/packages/select/tests/test-components.mjs
+new file mode 100644
+index 0000000..c730189
+--- /dev/null
++++ b/packages/select/tests/test-components.mjs
+@@ -0,0 +1,32 @@
++import { build } from "esbuild";
++import { mkdtemp, readFile, rm } from "node:fs/promises";
++import { join } from "node:path";
++import { fileURLToPath } from "node:url";
++import { spawnSync } from "node:child_process";
++
++// Bundles the TSX render tests with a class-name stub for CSS Modules, then runs them with node:test.
++const temporary = await mkdtemp(fileURLToPath(new URL("../.test-build-", import.meta.url)));
++try {
++  const output = join(temporary, "components.test.mjs");
++  await build({
++    entryPoints: [fileURLToPath(new URL("./components.test.tsx", import.meta.url))],
++    outfile: output, bundle: true, platform: "node", format: "esm", jsx: "automatic",
++    banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
++    plugins: [{
++      name: "css-module-test",
++      setup(builder) {
++        builder.onLoad({ filter: /\.css$/ }, async ({ path }) => {
++          if (!path.endsWith(".module.css")) return { contents: "", loader: "js" };
++          const source = await readFile(path, "utf8");
++          const names = [...new Set([...source.matchAll(/\.([A-Za-z][\w-]*)/g)].map(match => match[1]))];
++          return { contents: `export default ${JSON.stringify(Object.fromEntries(names.map(name => [name, name])))}`, loader: "js" };
++        });
++      },
++    }],
++  });
++  const result = spawnSync(process.execPath, ["--test", output], { stdio: "inherit" });
++  if (result.error) throw result.error;
++  process.exitCode = result.status ?? 1;
++} finally {
++  await rm(temporary, { recursive: true, force: true });
++}
+
+diff --git a/packages/select/tsconfig.json b/packages/select/tsconfig.json
+new file mode 100644
+index 0000000..5374bac
+--- /dev/null
++++ b/packages/select/tsconfig.json
+@@ -0,0 +1,13 @@
++{
++  "compilerOptions": {
++    "target": "ES2022",
++    "module": "ESNext",
++    "moduleResolution": "Bundler",
++    "jsx": "react-jsx",
++    "strict": true,
++    "skipLibCheck": true,
++    "noEmit": true,
++    "allowSyntheticDefaultImports": true
++  },
++  "include": ["src"]
++}
+

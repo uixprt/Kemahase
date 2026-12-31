@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Headphones,
   Moon,
@@ -17,6 +19,7 @@ import {
   getAllYears,
 } from '../data/shiurim';
 import { ShiurDefinition } from '../types';
+import { BrandMark } from './BrandMark';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface ArchivePageProps {
@@ -49,6 +52,35 @@ export function ArchivePage({
   const [selectedTopic, setSelectedTopic] = useState<string>('all');
   const [selectedSource, setSelectedSource] = useState<string>('all');
   const [sortMode, setSortMode] = useState<SortMode>('newest');
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const [railScrollable, setRailScrollable] = useState(false);
+
+  const recentShiurim = useMemo(
+    () =>
+      [...SHIURIM]
+        .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
+        .slice(0, 8),
+    []
+  );
+
+  useEffect(() => {
+    const checkOverflow = () => {
+      const el = railRef.current;
+      if (!el) return;
+      setRailScrollable(el.scrollWidth - el.clientWidth > 8);
+    };
+    checkOverflow();
+    window.addEventListener('resize', checkOverflow);
+    return () => window.removeEventListener('resize', checkOverflow);
+  }, [recentShiurim.length]);
+
+  const scrollRail = (direction: 'prev' | 'next') => {
+    const el = railRef.current;
+    if (!el) return;
+    const step = Math.max(240, Math.round(el.clientWidth * 0.65));
+    // In RTL, scrolling forward (next/left) uses negative scrollLeft
+    el.scrollBy({ left: direction === 'next' ? -step : step, behavior: 'smooth' });
+  };
 
   const chumashim = useMemo(() => getAllChumashim(), []);
   const years = useMemo(() => getAllYears(), []);
@@ -153,7 +185,7 @@ export function ArchivePage({
 
   return (
     <div
-      data-shiur-theme="lapis"
+      data-shiur-theme="neutral"
       className="min-h-screen bg-[#F8F6F1] text-[#1C1917] transition-colors dark:bg-[#111317] dark:text-[#EFEBE3]"
     >
       {/* Top bar matching single-shiur craft */}
@@ -164,18 +196,13 @@ export function ArchivePage({
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             className="inline-flex shrink-0 cursor-pointer items-center gap-3 whitespace-nowrap text-right"
           >
-            <img
-              src={`${import.meta.env.BASE_URL}pwa-192x192.png`}
-              alt=""
-              aria-hidden="true"
-              className="h-9 w-9 shrink-0 rounded-sm border border-[#D9D2C4] bg-[#F8F6F1] object-cover grayscale contrast-110 dark:border-[#3A4150]"
-            />
+            <BrandMark className="h-9 w-9" tone="neutral" />
             <span className="flex items-baseline gap-2">
               <span className="font-editorial text-xl font-bold tracking-tight text-[#1C1917] dark:text-[#F4F0E8]">
                 שיעור״ם
               </span>
               <span className="hidden text-xs text-[#57534E] sm:inline dark:text-[#A8A29E]">
-                שיעורי ר׳ משה זצ״ל
+                שיעורי הגאון ר׳ משה שפירא זצ״ל
               </span>
             </span>
           </button>
@@ -219,27 +246,17 @@ export function ArchivePage({
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10 lg:py-14">
-        {/* Archive Editorial Header */}
-        <section className="border-b border-[#D9D2C4] pb-10 dark:border-[#2A2E37]">
-          <p className="text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">
-            <span>ספריית השיעורים</span>
-            <span className="mx-2" aria-hidden="true">·</span>
-            <span>הגאון ר׳ משה שפירא זצ״ל</span>
-          </p>
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
+        {/* Compact Archive Intro (no duplicate header title/eyebrow) */}
+        <section className="border-b border-[#D9D2C4] pb-7 dark:border-[#2A2E37]">
+          <h1 className="sr-only">שיעור״ם — שיעורי הגאון ר׳ משה שפירא זצ״ל</h1>
+          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+            <p className="max-w-2xl text-base leading-[1.8] text-[#44403C] sm:text-lg dark:text-[#CFCBC2]">
+              ארכיון מתעדכן לשיעורי הגאון ר׳ משה שפירא זצ״ל. עם תמלילים ומצגות מסונכרות לקבצי השמע —
+              חיפוש חופשי בתוך כל התמלילים, סינון לפי חומש, שנה, נושא ומקורות.
+            </p>
 
-          <div className="mt-4 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            <div className="max-w-2xl">
-              <h1 className="font-editorial text-4xl font-semibold leading-[1.15] tracking-tight text-[#1C1917] sm:text-5xl dark:text-[#F4F0E8]">
-                שיעור״ם — שיעורי ר׳ משה זצ״ל
-              </h1>
-              <p className="mt-4 text-base leading-[1.8] text-[#44403C] sm:text-lg dark:text-[#CFCBC2]">
-                ארכיון ערוך של מהדורות לימוד, מצגות מתועדות ותמלילים מלאים עם חותמות זמן —
-                חיפוש חופשי בתוך כל התמלילים, סינון לפי חומש, שנה, נושא ומקורות.
-              </p>
-            </div>
-
-            <div className="grid shrink-0 grid-cols-3 gap-6 border-t border-[#D9D2C4] pt-5 sm:gap-8 lg:border-t-0 lg:pt-0 dark:border-[#2A2E37]">
+            <div className="grid shrink-0 grid-cols-3 gap-6 border-t border-[#D9D2C4] pt-4 sm:gap-8 lg:border-t-0 lg:pt-0 dark:border-[#2A2E37]">
               <div>
                 <p className="font-mono text-2xl font-medium tabular-nums text-[#1C1917] dark:text-[#F4F0E8]">
                   {SHIURIM.length}
@@ -261,6 +278,75 @@ export function ArchivePage({
             </div>
           </div>
         </section>
+
+        {/* Scrollable multi-card Recent Shiurim strip (3 tiles across on large screens) */}
+        {recentShiurim.length > 0 && (
+          <section
+            aria-label="שיעורים אחרונים"
+            className="border-b border-[#D9D2C4] py-6 dark:border-[#2A2E37]"
+          >
+            <div className="relative">
+              <div
+                ref={railRef}
+                className="flex snap-x snap-mandatory gap-3.5 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:thin] sm:gap-4"
+              >
+                {recentShiurim.map((shiur) => (
+                  <button
+                    key={shiur.id}
+                    type="button"
+                    data-shiur-theme={shiur.themeKey}
+                    onClick={() => onSelectShiur(shiur.id)}
+                    aria-label={`פתח את השיעור: ${shiur.title}`}
+                    className="group relative aspect-[16/10] w-[78%] shrink-0 snap-start cursor-pointer overflow-hidden border border-[#D9D2C4] bg-[#1C1917] text-right transition-colors hover:border-[var(--accent-fill)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] sm:w-[46%] lg:w-[calc((100%-2rem)/3)] dark:border-[#2A2E37]"
+                  >
+                    <img
+                      src={shiur.heroImage}
+                      alt={shiur.heroImageAlt}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent"
+                    />
+                    <div className="pointer-events-none absolute right-0 bottom-0 left-0 px-3.5 pb-3.5">
+                      <p
+                        dir="ltr"
+                        className="inline-block font-mono text-[10px] font-medium tabular-nums text-[var(--accent-on-dark)]"
+                      >
+                        {shiur.addedDateLabel}
+                      </p>
+                      <h2 className="font-editorial mt-0.5 line-clamp-2 text-sm font-semibold leading-snug text-white sm:text-[15px]">
+                        {shiur.title}
+                      </h2>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              {railScrollable && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => scrollRail('prev')}
+                    aria-label="גלול לשיעורים קודמים"
+                    className="absolute top-1/2 right-2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm bg-black/55 text-white backdrop-blur-xs transition-colors hover:bg-black/80"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollRail('next')}
+                    aria-label="גלול לשיעורים הבאים"
+                    className="absolute top-1/2 left-2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm bg-black/55 text-white backdrop-blur-xs transition-colors hover:bg-black/80"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Search & Taxonomy Filters */}
         <section aria-label="חיפוש וסינון בארכיון" className="border-b border-[#D9D2C4] py-7 dark:border-[#2A2E37]">

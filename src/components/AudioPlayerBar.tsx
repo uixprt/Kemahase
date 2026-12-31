@@ -60,7 +60,7 @@ export function AudioPlayerBar({
     <div
       role="region"
       aria-label="נגן שמע מסונכרן לתמליל"
-      className="fixed right-0 bottom-0 left-0 z-40 border-t border-[#D9D2C4] bg-[#F8F6F1]/97 shadow-[0_-4px_20px_rgba(28,25,23,0.06)] backdrop-blur-sm dark:border-[#2A2E37] dark:bg-[#111317]/97 dark:shadow-[0_-4px_24px_rgba(0,0,0,0.45)]"
+      className="fixed right-0 bottom-0 left-0 z-40 border-t border-[#D9D2C4] bg-[#F8F6F1]/97 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(28,25,23,0.06)] backdrop-blur-sm dark:border-[#2A2E37] dark:bg-[#111317]/97 dark:shadow-[0_-4px_24px_rgba(0,0,0,0.45)]"
     >
       {/* Slim interactive streaming scrubber across top edge */}
       <div className="relative h-1.5 w-full bg-[#E9E4D9] dark:bg-[#232730]">

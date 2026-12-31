@@ -1,5 +1,6 @@
 import { LayoutGrid, Library, Maximize2, Menu, Moon, Presentation, Sun, X } from 'lucide-react';
 import { useState } from 'react';
+import { BrandMark } from './BrandMark';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
@@ -39,16 +40,11 @@ export function Header({
         <button
           type="button"
           onClick={onOpenArchive}
-          aria-label="לארכיון השיעורים — שיעור״ם (שיעורי ר׳ משה זצ״ל)"
+          aria-label="לארכיון השיעורים — שיעור״ם (שיעורי הגאון ר׳ משה שפירא זצ״ל)"
           title="לארכיון השיעורים"
           className="group inline-flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-sm py-1 text-right transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)]"
         >
-          <img
-            src={`${import.meta.env.BASE_URL}pwa-192x192.png`}
-            alt=""
-            aria-hidden="true"
-            className="h-9 w-9 shrink-0 rounded-sm border border-[#D9D2C4] bg-[#F8F6F1] object-cover grayscale contrast-110 transition-transform group-hover:scale-[1.03] dark:border-[#3A4150]"
-          />
+          <BrandMark className="h-9 w-9 transition-transform group-hover:scale-[1.03]" tone="accent" />
           <span className="font-editorial text-lg font-bold tracking-tight text-[#1C1917] transition-colors group-hover:text-[var(--accent-text)] sm:text-xl dark:text-[#F4F0E8]">
             שיעור״ם
           </span>

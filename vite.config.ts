@@ -4,6 +4,15 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+import shareMeta from './src/data/shareMeta.json';
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 export default defineConfig(() => {
   const rawBase = process.env.VITE_BASE_PATH || '/';
@@ -16,16 +25,21 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'favicon-32x32.png', 'apple-touch-icon.png'],
+        includeAssets: [
+          'favicon.ico',
+          'favicon-32x32.png',
+          'apple-touch-icon.png',
+          'brand-mark-mask.png',
+          'og-home.jpg',
+        ],
         manifest: {
           id: basePath,
-          name: 'שיעור״ם — שיעורי ר׳ משה זצ״ל',
+          name: shareMeta.siteName,
           short_name: 'שיעור״ם',
-          description:
-            'ספריית מהדורות לימוד, מצגות ותמלילים מלאים ומסונכרנים לשיעורי הגאון ר׳ משה שפירא זצ״ל.',
+          description: shareMeta.homeDescription,
           lang: 'he',
           dir: 'rtl',
-          theme_color: '#1E3A8A',
+          theme_color: '#1C1917',
           background_color: '#F8F6F1',
           display: 'standalone',
           orientation: 'any',
@@ -54,7 +68,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,jpg}'],
-          globIgnores: ['**/audio/**', '**/assets/aistudio/**', '**/src/assets/**'],
+          globIgnores: ['**/audio/**', '**/assets/aistudio/**', '**/src/assets/**', '**/share/**'],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
             {
@@ -107,6 +121,61 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+        },
+      },
+      {
+        name: 'generate-shiur-share-pages',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const distDir = path.resolve(__dirname, 'dist');
+          const publicOrigin = shareMeta.siteOrigin.replace(/\/$/, '');
+          const siteBaseUrl = `${publicOrigin}${basePath}`;
+
+          for (const item of shareMeta.shiurim) {
+            const shareDir = path.resolve(distDir, 'share', item.id);
+            fs.mkdirSync(shareDir, {recursive: true});
+
+            const imageUrl = `${siteBaseUrl}${item.image}`;
+            const pageUrl = `${siteBaseUrl}share/${encodeURIComponent(item.id)}/`;
+            const targetHash = `../../#shiur/${encodeURIComponent(item.id)}`;
+            const safeTitle = escapeHtml(item.title);
+            const safeDesc = escapeHtml(item.description);
+
+            const html = `<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${safeTitle}</title>
+    <meta name="description" content="${safeDesc}" />
+    <meta property="og:site_name" content="${escapeHtml(shareMeta.siteName)}" />
+    <meta property="og:locale" content="he_IL" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="${pageUrl}" />
+    <meta property="og:title" content="${safeTitle}" />
+    <meta property="og:description" content="${safeDesc}" />
+    <meta property="og:image" content="${imageUrl}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${safeTitle}" />
+    <meta name="twitter:description" content="${safeDesc}" />
+    <meta name="twitter:image" content="${imageUrl}" />
+    <meta name="theme-color" content="${item.themeColorLight}" />
+    <meta http-equiv="refresh" content="0;url=${targetHash}" />
+    <script>location.replace(${JSON.stringify(targetHash)});</script>
+  </head>
+  <body style="font-family:system-ui,sans-serif;background:#F8F6F1;color:#1C1917;padding:2rem;text-align:center;">
+    <p>מעביר אל השיעור…</p>
+    <p><a href="${targetHash}" style="color:${item.themeColorLight};">לחץ כאן אם המעבר אינו אוטומטי</a></p>
+  </body>
+</html>
+`;
+            fs.writeFileSync(path.resolve(shareDir, 'index.html'), html, 'utf8');
           }
         },
       },

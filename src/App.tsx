@@ -16,7 +16,12 @@ import { AudioPlayerBar } from './components/AudioPlayerBar';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { DEFAULT_SHIUR_ID, SHIURIM, getShiurById } from './data/shiurim';
 import { TranscriptEntry, parseTimeToSeconds } from './data/transcriptData';
+import shareMeta from './data/shareMeta.json';
 import { BookmarkItem, ShiurDefinition, StudyNote, StudyState } from './types';
+
+function setMetaTag(selector: string, content: string) {
+  document.querySelector(selector)?.setAttribute('content', content);
+}
 
 const LEGACY_STATE_KEY = 'shiur-shoresh-hageula-v1';
 const LEGACY_SESSION_KEY = 'shiur-shoresh-hageula-session-v1';
@@ -306,20 +311,51 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [route.kind]);
 
-  // Update document title & browser theme-color to match route/shiur accent
+  // Update document title, browser/PWA theme-color, status bar, and social meta tags
   useEffect(() => {
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    const isDark = prefs.theme === 'dark';
+    const publicOrigin = shareMeta.siteOrigin.replace(/\/$/, '');
+    const siteBaseUrl = `${publicOrigin}${import.meta.env.BASE_URL}`;
+
+    setMetaTag('meta[name="apple-mobile-web-app-status-bar-style"]', isDark ? 'black' : 'default');
+
     if (route.kind === 'archive') {
-      document.title = 'שיעור״ם — שיעורי ר׳ משה זצ״ל | ארכיון השיעורים';
-      metaTheme?.setAttribute('content', '#1E3A8A');
+      const homeImageUrl = `${siteBaseUrl}${shareMeta.homeImage}`;
+      document.title = shareMeta.homeTitle;
+      setMetaTag('meta[name="theme-color"]', isDark ? '#111317' : '#F8F6F1');
+      setMetaTag('meta[name="description"]', shareMeta.homeDescription);
+      setMetaTag('meta[property="og:title"]', shareMeta.homeTitle);
+      setMetaTag('meta[property="og:description"]', shareMeta.homeDescription);
+      setMetaTag('meta[property="og:image"]', homeImageUrl);
+      setMetaTag('meta[name="twitter:title"]', shareMeta.homeTitle);
+      setMetaTag('meta[name="twitter:description"]', shareMeta.homeDescription);
+      setMetaTag('meta[name="twitter:image"]', homeImageUrl);
       return;
     }
+
     const shiur = getShiurById(route.shiurId);
     if (shiur) {
-      document.title = `${shiur.shortTitle} | שיעור״ם — שיעורי ר׳ משה זצ״ל`;
-      metaTheme?.setAttribute('content', shiur.accentSwatch);
+      const shiurShare = shareMeta.shiurim.find((item) => item.id === shiur.id);
+      const title = shiurShare?.title ?? `${shiur.shortTitle} | שיעור״ם — שיעורי הגאון ר׳ משה שפירא זצ״ל`;
+      const description = shiurShare?.description ?? shiur.heroSummary;
+      const imageUrl = shiurShare
+        ? `${siteBaseUrl}${shiurShare.image}`
+        : `${siteBaseUrl}${shareMeta.homeImage}`;
+      const themeColor = isDark
+        ? (shiurShare?.themeColorDark ?? '#111317')
+        : (shiurShare?.themeColorLight ?? shiur.accentSwatch);
+
+      document.title = title;
+      setMetaTag('meta[name="theme-color"]', themeColor);
+      setMetaTag('meta[name="description"]', description);
+      setMetaTag('meta[property="og:title"]', title);
+      setMetaTag('meta[property="og:description"]', description);
+      setMetaTag('meta[property="og:image"]', imageUrl);
+      setMetaTag('meta[name="twitter:title"]', title);
+      setMetaTag('meta[name="twitter:description"]', description);
+      setMetaTag('meta[name="twitter:image"]', imageUrl);
     }
-  }, [route]);
+  }, [route, prefs.theme]);
 
   const handleToggleTheme = useCallback(() => {
     setPrefs((prev) => ({
@@ -801,7 +837,7 @@ function ShiurStudyView({
   return (
     <div
       data-shiur-theme={shiur.themeKey}
-      className="min-h-screen bg-[#F8F6F1] pb-[64px] text-[#1C1917] transition-colors dark:bg-[#111317] dark:text-[#EFEBE3]"
+      className="min-h-screen bg-[#F8F6F1] pb-[calc(64px+env(safe-area-inset-bottom))] text-[#1C1917] transition-colors dark:bg-[#111317] dark:text-[#EFEBE3]"
     >
       <Header
         notebookCount={notebookCount}

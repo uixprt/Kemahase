@@ -1,5 +1,6 @@
-import { ArrowDownLeft, LayoutGrid, Maximize2, Presentation } from 'lucide-react';
+import { ArrowDownLeft, Check, LayoutGrid, Maximize2, Presentation, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import shareMeta from '../data/shareMeta.json';
 import { ShiurDefinition } from '../types';
 
 interface HeroSectionProps {
@@ -20,10 +21,39 @@ export function HeroSection({
   onOpenSlidesOverview,
 }: HeroSectionProps) {
   const [imgError, setImgError] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
 
   useEffect(() => {
     setImgError(false);
+    setCopiedShare(false);
   }, [shiur.id]);
+
+  const handleShareShiur = async () => {
+    const meta = shareMeta.shiurim.find((item) => item.id === shiur.id);
+    const origin = shareMeta.siteOrigin.replace(/\/$/, '');
+    const shareUrl = meta
+      ? `${origin}${import.meta.env.BASE_URL}share/${encodeURIComponent(shiur.id)}/`
+      : window.location.href;
+    const shareTitle = meta?.title ?? shiur.title;
+    const shareText = meta?.description ?? shiur.heroSummary;
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+        return;
+      } catch {
+        // Fall through to clipboard copy if user dismissed share sheet or share is blocked
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedShare(true);
+      window.setTimeout(() => setCopiedShare(false), 2400);
+    } catch {
+      setCopiedShare(false);
+    }
+  };
 
   return (
     <section
@@ -100,6 +130,25 @@ export function HeroSection({
                 className="inline-flex min-h-[44px] cursor-pointer items-center whitespace-nowrap px-2 py-2.5 text-sm font-medium text-[#57534E] underline decoration-[#C9C0B0] underline-offset-4 transition-colors hover:text-[var(--accent-text)] hover:decoration-[var(--accent-fill)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] dark:text-[#CFCBC2] dark:decoration-[#41495A]"
               >
                 מעבר לתמליל המלא
+              </button>
+              <button
+                type="button"
+                onClick={handleShareShiur}
+                aria-label="שתף קישור לשיעור זה"
+                title="שתף קישור לשיעור עם תמונת השיעור ותיאור"
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 whitespace-nowrap px-2 py-2.5 text-sm font-medium text-[#57534E] transition-colors hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] dark:text-[#CFCBC2]"
+              >
+                {copiedShare ? (
+                  <>
+                    <Check className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+                    <span className="text-[var(--accent-text)]">הקישור הועתק</span>
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="h-4 w-4" aria-hidden="true" />
+                    <span>שתף</span>
+                  </>
+                )}
               </button>
             </div>
           </div>
