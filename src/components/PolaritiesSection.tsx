@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpLeft } from 'lucide-react';
 import { PolarityAxis } from '../data/shiurContent';
 import { ShiurDefinition } from '../types';
@@ -12,6 +12,8 @@ export function PolaritiesSection({ shiur, onJumpToTime }: PolaritiesSectionProp
   const axes = shiur.polarities;
   const [selectedId, setSelectedId] = useState<string>(axes[0].id);
   const [imgFailed, setImgFailed] = useState<Record<string, boolean>>({});
+  const tablistRef = useRef<HTMLDivElement | null>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   useEffect(() => {
     setSelectedId(axes[0].id);
@@ -19,6 +21,27 @@ export function PolaritiesSection({ shiur, onJumpToTime }: PolaritiesSectionProp
 
   const activeAxis: PolarityAxis =
     axes.find((axis) => axis.id === selectedId) ?? axes[0];
+
+  // Smoothly pull the active tab to the horizontal center of the scrollable tablist (RTL-safe, no page scroll)
+  useEffect(() => {
+    const tablist = tablistRef.current;
+    const tab = tabRefs.current[activeAxis.id];
+    if (!tablist || !tab) return;
+    if (tablist.scrollWidth <= tablist.clientWidth + 1) return;
+
+    const listRect = tablist.getBoundingClientRect();
+    const tabRect = tab.getBoundingClientRect();
+    const delta = tabRect.left + tabRect.width / 2 - (listRect.left + listRect.width / 2);
+    if (Math.abs(delta) < 1) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    tablist.scrollBy({
+      left: delta,
+      behavior: prefersReduced ? 'auto' : 'smooth',
+    });
+  }, [activeAxis.id, shiur.id]);
 
   return (
     <section
@@ -39,22 +62,26 @@ export function PolaritiesSection({ shiur, onJumpToTime }: PolaritiesSectionProp
             </p>
           </div>
 
-          {/* Interactive segmented filter control — clean stacked/grid layout on mobile/tablet, compact strip on desktop */}
+          {/* Interactive segmented filter control — single-row scrollable strip on mobile/tablet, compact on desktop */}
           <div
+            ref={tablistRef}
             role="tablist"
             aria-label="בחירת יסוד לעיון"
-            className="grid w-full max-w-full grid-cols-1 gap-1 rounded-sm border border-[#D9D2C4] bg-[#F8F6F1] p-1 sm:grid-cols-3 lg:inline-flex lg:w-auto lg:shrink-0 lg:flex-nowrap lg:items-center dark:border-[#2A2E37] dark:bg-[#111317]"
+            className="flex w-full max-w-full flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain rounded-sm border border-[#D9D2C4] bg-[#F8F6F1] p-1 lg:inline-flex lg:w-auto lg:shrink-0 dark:border-[#2A2E37] dark:bg-[#111317]"
           >
             {axes.map((axis) => {
               const isSelected = axis.id === activeAxis.id;
               return (
                 <button
                   key={axis.id}
+                  ref={(el) => {
+                    tabRefs.current[axis.id] = el;
+                  }}
                   type="button"
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => setSelectedId(axis.id)}
-                  className={`min-w-0 cursor-pointer rounded-sm px-3.5 py-2.5 text-center text-xs font-medium leading-snug transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] sm:py-2 sm:text-sm lg:shrink-0 lg:whitespace-nowrap lg:px-4 ${
+                  className={`shrink-0 cursor-pointer whitespace-nowrap rounded-sm px-4 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] sm:text-sm ${
                     isSelected
                       ? 'bg-[var(--accent-primary)] text-white'
                       : 'text-[#57534E] hover:text-[#1C1917] dark:text-[#B4B0A8] dark:hover:text-[#F4F0E8]'

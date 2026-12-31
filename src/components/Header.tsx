@@ -35,7 +35,7 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#D9D2C4] bg-[#F8F6F1]/95 backdrop-blur-sm dark:border-[#2A2E37] dark:bg-[#111317]/95">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-5 sm:px-6 lg:gap-7 lg:px-10">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-5 sm:px-6 lg:gap-4 xl:gap-7 xl:px-10">
         {/* Zone 1: Clickable Rav portrait logo + שיעור"ם wordmark (opens Archive) */}
         <button
           type="button"
@@ -53,7 +53,7 @@ export function Header({
         {/* Zone 2: 4 single-line text nav links */}
         <nav
           aria-label="ניווט ראשי"
-          className="hidden items-center gap-4 text-sm font-medium text-[#57534E] md:flex lg:gap-6 dark:text-[#B4B0A8]"
+          className="hidden items-center gap-4 text-sm font-medium text-[#57534E] lg:flex xl:gap-6 dark:text-[#B4B0A8]"
         >
           {NAV_LINKS.map((link) => (
             <a
@@ -121,17 +121,17 @@ export function Header({
             onClick={onToggleTheme}
             aria-label={theme === 'light' ? 'עבור למצב קריאה כהה' : 'עבור למצב קריאה בהיר'}
             title={theme === 'light' ? 'מצב קריאה כהה' : 'מצב קריאה בהיר'}
-            className="hidden h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-sm border border-[#D9D2C4] bg-white px-2.5 text-xs font-medium text-[#44403C] transition-colors hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] md:inline-flex lg:px-3 dark:border-[#2E3442] dark:bg-[#181C23] dark:text-[#D5D0C6]"
+            className="hidden h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-sm border border-[#D9D2C4] bg-white px-2.5 text-xs font-medium text-[#44403C] transition-colors hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] lg:inline-flex xl:px-3 dark:border-[#2E3442] dark:bg-[#181C23] dark:text-[#D5D0C6]"
           >
             {theme === 'light' ? (
               <>
                 <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden lg:inline">כהה</span>
+                <span className="hidden xl:inline">כהה</span>
               </>
             ) : (
               <>
                 <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden lg:inline">בהיר</span>
+                <span className="hidden xl:inline">בהיר</span>
               </>
             )}
           </button>
@@ -145,7 +145,7 @@ export function Header({
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label={mobileMenuOpen ? 'סגור תפריט ניווט' : 'פתח תפריט ניווט'}
             aria-expanded={mobileMenuOpen}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-sm text-[#1C1917] transition-colors hover:bg-[#E9E4D9] md:hidden dark:text-[#F4F0E8] dark:hover:bg-[#20242C]"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-sm text-[#1C1917] transition-colors hover:bg-[#E9E4D9] lg:hidden dark:text-[#F4F0E8] dark:hover:bg-[#20242C]"
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -155,7 +155,7 @@ export function Header({
       {mobileMenuOpen && (
         <nav
           aria-label="ניווט נייד"
-          className="border-t border-[#D9D2C4] bg-[#F8F6F1] px-6 py-4 md:hidden dark:border-[#2A2E37] dark:bg-[#111317]"
+          className="border-t border-[#D9D2C4] bg-[#F8F6F1] px-6 py-4 lg:hidden dark:border-[#2A2E37] dark:bg-[#111317]"
         >
           <div className="flex flex-col gap-1">
             <button
