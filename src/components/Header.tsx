@@ -1,5 +1,6 @@
 import { LayoutGrid, Maximize2, Menu, Moon, Presentation, Sun, X } from 'lucide-react';
 import { useState } from 'react';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   notebookCount: number;
@@ -126,6 +127,10 @@ export function Header({
             )}
           </button>
 
+          <div className="hidden xl:flex">
+            <PWAInstallButton variant="header" />
+          </div>
+
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
@@ -159,6 +164,7 @@ export function Header({
                 <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
               )}
             </button>
+            <PWAInstallButton variant="menu" onAfterAction={() => setMobileMenuOpen(false)} />
             {NAV_LINKS.map((link) => (
               <a
                 key={link.href}

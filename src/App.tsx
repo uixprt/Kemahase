@@ -12,6 +12,7 @@ import { SourcesSection } from './components/SourcesSection';
 import { TranscriptSection, TranscriptViewMode } from './components/TranscriptSection';
 import { NotebookDrawer } from './components/NotebookDrawer';
 import { AudioPlayerBar } from './components/AudioPlayerBar';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { CHAPTERS, SOURCES } from './data/shiurContent';
 import {
   TRANSCRIPT_ENTRIES,
@@ -25,7 +26,7 @@ const STORAGE_KEY = 'shiur-shoresh-hageula-v1';
 const SESSION_STORAGE_KEY = 'shiur-shoresh-hageula-session-v1';
 const SHIUR_AUDIO_URL = `${import.meta.env.BASE_URL}audio/shiur.mp3`;
 const SHIUR_AUDIO_LABEL = '389 שמות תשנ״ה — כמעשה ארץ מצרים אשר ישבתם בה';
-const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.25];
 
 interface SavedSession {
   viewMode: TranscriptViewMode;
@@ -671,7 +672,8 @@ export default function App() {
             <span className="mx-2" aria-hidden="true">·</span>
             <span>מהדורת לימוד לשיעורו של הגאון ר׳ משה שפירא זצ״ל</span>
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+            <PWAInstallButton variant="footer" />
             <a href="#top" className="hover:text-[#1E3A8A] dark:hover:text-[#93C5FD]">
               חזרה לראש הדף
             </a>
