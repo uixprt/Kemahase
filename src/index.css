@@ -19,6 +19,8 @@
   --color-cypress-deep: #0d3b37;
   --color-burgundy: #6d213c;
   --color-burgundy-deep: #52172c;
+  --color-ochre: #7c4a15;
+  --color-ochre-deep: #5c360e;
 }
 
 :root,
@@ -110,6 +112,35 @@
   --accent-surface: rgba(46, 20, 30, 0.88);
   --accent-mark-bg: rgba(240, 166, 190, 0.24);
   --accent-flash-bg: rgba(232, 138, 168, 0.22);
+}
+
+[data-shiur-theme="ochre"] {
+  --accent-primary: #7c4a15;
+  --accent-hover: #5c360e;
+  --accent-text: #7c4a15;
+  --accent-text-strong: #5f370d;
+  --accent-fill: #7c4a15;
+  --accent-border: rgba(124, 74, 21, 0.45);
+  --accent-soft: rgba(124, 74, 21, 0.08);
+  --accent-soft-strong: rgba(124, 74, 21, 0.14);
+  --accent-surface: rgba(248, 241, 230, 0.92);
+  --accent-mark-bg: rgba(124, 74, 21, 0.16);
+  --accent-flash-bg: rgba(124, 74, 21, 0.18);
+  --accent-on-dark: #f2c98a;
+}
+
+.dark [data-shiur-theme="ochre"] {
+  --accent-primary: #9e6120;
+  --accent-hover: #b57229;
+  --accent-text: #f2c98a;
+  --accent-text-strong: #fae0b8;
+  --accent-fill: #e8b56b;
+  --accent-border: rgba(232, 181, 107, 0.45);
+  --accent-soft: rgba(232, 181, 107, 0.12);
+  --accent-soft-strong: rgba(232, 181, 107, 0.2);
+  --accent-surface: rgba(46, 31, 16, 0.88);
+  --accent-mark-bg: rgba(242, 201, 138, 0.24);
+  --accent-flash-bg: rgba(232, 181, 107, 0.22);
 }
 
 [data-shiur-theme="neutral"] {
