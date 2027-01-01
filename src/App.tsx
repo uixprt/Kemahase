@@ -18,6 +18,7 @@ import { DEFAULT_SHIUR_ID, SHIURIM, getShiurById } from './data/shiurim';
 import { getPublicSiteBaseUrl } from './data/shiurim/mediaUrl';
 import { TranscriptEntry, parseTimeToSeconds } from './data/transcriptData';
 import shareMeta from './data/shareMeta.json';
+import { getNativeMediaPlugin } from './utils/nativeMedia';
 import { BookmarkItem, ShiurDefinition, StudyNote, StudyState } from './types';
 
 function setMetaTag(selector: string, content: string) {
@@ -781,17 +782,87 @@ function ShiurStudyView({
     seekTo: (seconds) => handleSeek(seconds),
   };
 
-  // Send shiur title, speaker, and page hero artwork to Android / system media player
+  const nativeSyncRef = useRef<{
+    isPlaying: boolean;
+    duration: number;
+    playbackRate: number;
+    lastSentPosition: number;
+    lastSentAtMs: number;
+    hasStartedOnce: boolean;
+  }>({
+    isPlaying: false,
+    duration: 0,
+    playbackRate: 1,
+    lastSentPosition: 0,
+    lastSentAtMs: 0,
+    hasStartedOnce: false,
+  });
+
+  // Send shiur title, speaker, and page hero artwork to native Android service or browser MediaSession
   useEffect(() => {
-    if (!hasAudio || typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
-    const ms = navigator.mediaSession;
+    if (!hasAudio) return;
     const artworkUrl = new URL(shiur.heroImage, window.location.href).href;
+    const album = shiur.subtitleMeta ? `שיעור״ם · ${shiur.subtitleMeta}` : 'שיעור״ם';
+    const artist = 'הגאון ר׳ משה שפירא זצ״ל';
+    const nativeMedia = getNativeMediaPlugin();
+
+    if (nativeMedia) {
+      let listenerHandle: { remove: () => Promise<void> } | null = null;
+      let cancelled = false;
+
+      nativeMedia
+        .addListener('mediaAction', (data) => {
+          if (data.action === 'play') {
+            mediaHandlersRef.current.play();
+          } else if (data.action === 'pause') {
+            mediaHandlersRef.current.pause();
+          } else if (data.action === 'seekbackward') {
+            mediaHandlersRef.current.seekBackward(data.seekOffset ?? 10);
+          } else if (data.action === 'seekforward') {
+            mediaHandlersRef.current.seekForward(data.seekOffset ?? 10);
+          } else if (
+            data.action === 'seekto' &&
+            typeof data.seekTime === 'number' &&
+            Number.isFinite(data.seekTime)
+          ) {
+            mediaHandlersRef.current.seekTo(data.seekTime);
+          }
+        })
+        .then((handle) => {
+          if (cancelled) {
+            handle.remove().catch(() => {});
+          } else {
+            listenerHandle = handle;
+          }
+        })
+        .catch(() => {});
+
+      nativeMedia
+        .updateMetadata({
+          title: shiur.title,
+          artist,
+          album,
+          artworkUrl,
+          durationMs: shiur.durationSeconds > 0 ? Math.round(shiur.durationSeconds * 1000) : 0,
+        })
+        .catch(() => {});
+
+      return () => {
+        cancelled = true;
+        nativeSyncRef.current.hasStartedOnce = false;
+        listenerHandle?.remove().catch(() => {});
+        nativeMedia.clear().catch(() => {});
+      };
+    }
+
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const ms = navigator.mediaSession;
 
     try {
       ms.metadata = new MediaMetadata({
         title: shiur.title,
-        artist: 'הגאון ר׳ משה שפירא זצ״ל',
-        album: shiur.subtitleMeta ? `שיעור״ם · ${shiur.subtitleMeta}` : 'שיעור״ם',
+        artist,
+        album,
         artwork: [{ src: artworkUrl, type: 'image/jpeg' }],
       });
     } catch {
@@ -836,25 +907,70 @@ function ShiurStudyView({
         }
       }
     };
-  }, [hasAudio, shiur.id, shiur.title, shiur.subtitleMeta, shiur.heroImage]);
+  }, [hasAudio, shiur.id, shiur.title, shiur.subtitleMeta, shiur.heroImage, shiur.durationSeconds]);
 
-  // Sync playback state and scrubber position with Android / system media notification
+  // Sync playback state and scrubber position with native Android service or browser MediaSession
   useEffect(() => {
-    if (!hasAudio || typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    if (!hasAudio) return;
+    const effectiveRate = playbackRate > 0 ? playbackRate : 1;
+    const effectiveDuration = duration > 0 && Number.isFinite(duration) ? duration : shiur.durationSeconds;
+    const clampedPos =
+      effectiveDuration > 0 ? Math.max(0, Math.min(effectiveDuration, currentTime)) : Math.max(0, currentTime);
+
+    const nativeMedia = getNativeMediaPlugin();
+    if (nativeMedia) {
+      if (!isPlaying && !nativeSyncRef.current.hasStartedOnce) {
+        return;
+      }
+      const prev = nativeSyncRef.current;
+      const now = Date.now();
+      const predictedPos = prev.isPlaying
+        ? prev.lastSentPosition + ((now - prev.lastSentAtMs) / 1000) * prev.playbackRate
+        : prev.lastSentPosition;
+      const shouldPush =
+        !prev.hasStartedOnce ||
+        prev.isPlaying !== isPlaying ||
+        Math.abs(prev.duration - effectiveDuration) > 0.5 ||
+        Math.abs(prev.playbackRate - effectiveRate) > 0.01 ||
+        Math.abs(predictedPos - clampedPos) > 1.5;
+
+      if (!shouldPush) return;
+
+      nativeSyncRef.current = {
+        isPlaying,
+        duration: effectiveDuration,
+        playbackRate: effectiveRate,
+        lastSentPosition: clampedPos,
+        lastSentAtMs: now,
+        hasStartedOnce: true,
+      };
+
+      nativeMedia
+        .updatePlaybackState({
+          isPlaying,
+          positionMs: Math.round(clampedPos * 1000),
+          durationMs: effectiveDuration > 0 ? Math.round(effectiveDuration * 1000) : 0,
+          playbackRate: effectiveRate,
+        })
+        .catch(() => {});
+      return;
+    }
+
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
     const ms = navigator.mediaSession;
     try {
       ms.playbackState = isPlaying ? 'playing' : 'paused';
-      if (duration > 0 && Number.isFinite(duration) && typeof ms.setPositionState === 'function') {
+      if (effectiveDuration > 0 && typeof ms.setPositionState === 'function') {
         ms.setPositionState({
-          duration,
-          playbackRate: playbackRate > 0 ? playbackRate : 1,
-          position: Math.max(0, Math.min(duration, currentTime)),
+          duration: effectiveDuration,
+          playbackRate: effectiveRate,
+          position: clampedPos,
         });
       }
     } catch {
       // Ignore out-of-range position state updates
     }
-  }, [hasAudio, isPlaying, currentTime, duration, playbackRate]);
+  }, [hasAudio, isPlaying, currentTime, duration, playbackRate, shiur.durationSeconds]);
 
   const handlePlayEntry = useCallback(
     (entry: TranscriptEntry) => {

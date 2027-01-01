@@ -74,15 +74,35 @@ jobs:
             echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           fi
 
-      - name: Apply app name, RTL support, Rav launcher icons, and splash
+      - name: Apply app name, RTL support, native media service, icons, and splash
         run: |
           python3 -c "import PIL" 2>/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil)
+          mkdir -p android/app/src/main/java/io/github/uixprt/kemahase
+          cp android-native/*.java android/app/src/main/java/io/github/uixprt/kemahase/
+          mkdir -p android/app/src/main/res/drawable
+          cp android-native/res/drawable/*.xml android/app/src/main/res/drawable/
           python3 - <<'PY'
           import os, re, glob
           from PIL import Image, ImageDraw
 
           bg_hex = (248, 246, 241, 255)  # #F8F6F1
           res_dir = "android/app/src/main/res"
+
+          # Add androidx.media dependency for MediaSessionCompat & MediaStyle notification
+          gradle_path = "android/app/build.gradle"
+          with open(gradle_path, "r", encoding="utf-8") as f:
+              gradle = f.read()
+          media_dep = '    implementation "androidx.media:media:1.7.0"\n'
+          if "androidx.media:media:" not in gradle:
+              gradle, count = re.subn(
+                  r"(dependencies\s*\{\s*\n)",
+                  r"\1" + media_dep,
+                  gradle,
+                  count=1,
+              )
+              assert count == 1, "Could not locate dependencies block in android/app/build.gradle"
+              with open(gradle_path, "w", encoding="utf-8") as f:
+                  f.write(gradle)
 
           # Ensure UTF-8 app name & package display name in strings.xml
           strings_path = os.path.join(res_dir, "values", "strings.xml")
@@ -109,7 +129,7 @@ jobs:
                   '</resources>\n'
               )
 
-          # Ensure RTL support in AndroidManifest.xml
+          # Ensure RTL support, media permissions, and foreground media playback service
           manifest_path = "android/app/src/main/AndroidManifest.xml"
           with open(manifest_path, "r", encoding="utf-8") as f:
               manifest = f.read()
@@ -121,6 +141,38 @@ jobs:
               )
           if 'android:label=' in manifest:
               manifest = re.sub(r'android:label="[^"]*"', 'android:label="@string/app_name"', manifest, count=1)
+
+          required_permissions = [
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.WAKE_LOCK",
+          ]
+          missing_perms = [
+              f'    <uses-permission android:name="{perm}" />'
+              for perm in required_permissions
+              if perm not in manifest
+          ]
+          if missing_perms:
+              manifest = manifest.replace(
+                  "</manifest>",
+                  "\n".join(missing_perms) + "\n</manifest>",
+                  1,
+              )
+
+          if "ShiurMediaService" not in manifest:
+              service_block = (
+                  '        <service\n'
+                  '            android:name=".ShiurMediaService"\n'
+                  '            android:exported="false"\n'
+                  '            android:foregroundServiceType="mediaPlayback" />\n'
+              )
+              manifest = manifest.replace(
+                  "</application>",
+                  service_block + "    </application>",
+                  1,
+              )
+
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(manifest)
 
@@ -155,6 +207,16 @@ jobs:
               # Adaptive foreground icon (fits within Android safe zone)
               fg = maskable_src.resize((fg_px, fg_px), Image.Resampling.LANCZOS)
               fg.save(os.path.join(out_dir, "ic_launcher_foreground.png"))
+
+          # Generate crisp white monochrome status bar icon from brand-mark-mask.png
+          brand_mask = Image.open("public/brand-mark-mask.png").convert("RGBA")
+          alpha = brand_mask.getchannel("A")
+          white_mark = Image.new("RGBA", brand_mask.size, (255, 255, 255, 0))
+          white_mark.putalpha(alpha)
+          stat_icon = white_mark.resize((96, 96), Image.Resampling.LANCZOS)
+          drawable_dir = os.path.join(res_dir, "drawable")
+          os.makedirs(drawable_dir, exist_ok=True)
+          stat_icon.save(os.path.join(drawable_dir, "ic_stat_shiuram.png"))
 
           # Replace default Capacitor splash screens with clean parchment + centered icon
           for splash_path in glob.glob(os.path.join(res_dir, "drawable*", "splash.png")):
