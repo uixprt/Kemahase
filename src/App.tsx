@@ -27,6 +27,7 @@ import {
 } from './utils/nativeMedia';
 import { buildErrorShareText, formatError, reportError } from './utils/errorReporter';
 import { checkAndSyncShiurim, loadMergedLocalCatalog } from './utils/shiurStore';
+import { getShiurThemeAttr, getShiurThemeColor, syncDynamicShiurThemes } from './utils/shiurTheme';
 import { BookmarkItem, ShiurDefinition, StudyNote, StudyState } from './types';
 
 interface ErrorBoundaryProps {
@@ -395,6 +396,9 @@ export default function App() {
     setUpdateMessage(null);
     try {
       const result = await checkAndSyncShiurim(SHIURIM);
+      if (result.addedCount > 0 || result.updatedCount > 0) {
+        syncDynamicShiurThemes(result.catalog);
+      }
       setCatalog(result.catalog);
       const map: Record<string, number[]> = {};
       for (const s of result.catalog) {
@@ -432,6 +436,11 @@ export default function App() {
       // ignore
     }
   }, [prefs]);
+
+  // Sync dynamic CSS accent themes for any feed-supplied or overridden shiur colors
+  useEffect(() => {
+    syncDynamicShiurThemes(catalog);
+  }, [catalog]);
 
   // Sync Tailwind v4 `.dark` class on <html>
   useEffect(() => {
@@ -503,9 +512,11 @@ export default function App() {
       const imageUrl = shiurShare
         ? `${siteBaseUrl}${shiurShare.image}`
         : `${siteBaseUrl}${shareMeta.homeImage}`;
-      const themeColor = isDark
-        ? (shiurShare?.themeColorDark ?? '#111317')
-        : (shiurShare?.themeColorLight ?? shiur.accentSwatch);
+      const themeColor = getShiurThemeColor(
+        shiur,
+        isDark,
+        isDark ? shiurShare?.themeColorDark : shiurShare?.themeColorLight
+      );
 
       document.title = title;
       setMetaTag('meta[name="theme-color"]', themeColor);
@@ -1203,7 +1214,7 @@ function ShiurStudyView({
 
   return (
     <div
-      data-shiur-theme={shiur.themeKey}
+      data-shiur-theme={getShiurThemeAttr(shiur)}
       className="min-h-screen bg-[#F8F6F1] pb-[calc(64px+env(safe-area-inset-bottom))] text-[#1C1917] transition-colors dark:bg-[#111317] dark:text-[#EFEBE3]"
     >
       <Header

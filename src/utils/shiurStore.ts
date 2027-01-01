@@ -1,6 +1,7 @@
 import { getPublicSiteBaseUrl } from '../data/shiurim/mediaUrl';
 import { SlideBackground } from '../data/slideBackgrounds';
 import { ShiurDefinition } from '../types';
+import { hasShiurThemeChanged } from './shiurTheme';
 
 export interface SerializedShiur extends Omit<ShiurDefinition, 'getSlideBackground'> {
   slideBackgrounds: Record<string, SlideBackground>;
@@ -128,15 +129,21 @@ export function mergeShiurCatalog(
       byId.set(rec.data.id, hydrateShiur(rec.data));
       continue;
     }
-    // Only override a bundled shiur if the cached remote copy is newer or expanded
+    // Override bundled shiur if the cached remote copy is newer, expanded, or updates accent theme
     const remote = rec.data;
-    if (
-      remote.addedAt > existing.addedAt ||
-      (remote.addedAt === existing.addedAt &&
-        (remote.transcript.length > existing.transcript.length ||
-          remote.slides.length > existing.slides.length ||
-          remote.chapters.length > existing.chapters.length))
-    ) {
+    const isNewerDate = remote.addedAt > existing.addedAt;
+    const isSameDate = remote.addedAt === existing.addedAt;
+    const isExpanded =
+      remote.transcript.length > existing.transcript.length ||
+      remote.slides.length > existing.slides.length ||
+      remote.chapters.length > existing.chapters.length;
+    const hasNotShrunk =
+      remote.transcript.length >= existing.transcript.length &&
+      remote.slides.length >= existing.slides.length &&
+      remote.chapters.length >= existing.chapters.length;
+    const themeChanged = hasShiurThemeChanged(remote, existing);
+
+    if (isNewerDate || (isSameDate && (isExpanded || (themeChanged && hasNotShrunk)))) {
       byId.set(rec.data.id, hydrateShiur(remote));
     }
   }
@@ -193,6 +200,10 @@ export async function checkAndSyncShiurim(bundled: ShiurDefinition[]): Promise<S
     const data = (await itemRes.json()) as SerializedShiur;
     if (!data?.id) continue;
 
+    const themeDiffersFromBundled = bundledItem
+      ? hasShiurThemeChanged(data, bundledItem)
+      : false;
+
     // Skip storing if bundled copy already matches the remote item identically
     if (
       bundledItem &&
@@ -201,7 +212,8 @@ export async function checkAndSyncShiurim(bundled: ShiurDefinition[]): Promise<S
       bundledItem.transcript.length === data.transcript.length &&
       bundledItem.slides.length === data.slides.length &&
       bundledItem.chapters.length === data.chapters.length &&
-      bundledItem.title === data.title
+      bundledItem.title === data.title &&
+      !themeDiffersFromBundled
     ) {
       continue;
     }
@@ -222,7 +234,8 @@ export async function checkAndSyncShiurim(bundled: ShiurDefinition[]): Promise<S
       data.addedAt > bundledItem.addedAt ||
       data.transcript.length !== bundledItem.transcript.length ||
       data.slides.length !== bundledItem.slides.length ||
-      data.chapters.length !== bundledItem.chapters.length
+      data.chapters.length !== bundledItem.chapters.length ||
+      themeDiffersFromBundled
     ) {
       updatedCount++;
     }

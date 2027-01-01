@@ -19,6 +19,7 @@ import {
   getShiurParashiyot,
 } from '../data/shiurim';
 import { ShiurDefinition } from '../types';
+import { getShiurThemeAttr } from '../utils/shiurTheme';
 import { BrandMark } from './BrandMark';
 import { CustomSelect } from './CustomSelect';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -303,7 +304,7 @@ export function ArchivePage({
                   <button
                     key={shiur.id}
                     type="button"
-                    data-shiur-theme={shiur.themeKey}
+                    data-shiur-theme={getShiurThemeAttr(shiur)}
                     onClick={() => onSelectShiur(shiur.id)}
                     aria-label={`פתח את השיעור: ${shiur.title}`}
                     className="group relative aspect-[16/10] w-[78%] shrink-0 snap-start cursor-pointer overflow-hidden border border-[#D9D2C4] bg-[#1C1917] text-right transition-colors hover:border-[var(--accent-fill)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] sm:w-[46%] lg:w-[calc((100%-2rem)/3)] dark:border-[#2A2E37]"
@@ -493,7 +494,7 @@ export function ArchivePage({
                 return (
                   <article
                     key={shiur.id}
-                    data-shiur-theme={shiur.themeKey}
+                    data-shiur-theme={getShiurThemeAttr(shiur)}
                     className="group border border-[#D9D2C4] bg-[#FCFBF8] transition-colors hover:border-[var(--accent-fill)] dark:border-[#2A2E37] dark:bg-[#15181F]"
                   >
                     <div className="grid grid-cols-1 lg:grid-cols-12">

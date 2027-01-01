@@ -3,7 +3,27 @@ import { TranscriptEntry } from './data/transcriptData';
 import { ShiurSlide } from './data/slidesData';
 import { SlideBackground } from './data/slideBackgrounds';
 
-export type ShiurThemeKey = 'lapis' | 'cypress' | 'burgundy' | 'ochre';
+export type ShiurThemeKey = 'lapis' | 'cypress' | 'burgundy' | 'ochre' | (string & {});
+
+export interface ShiurAccentTokens {
+  primary: string;
+  hover: string;
+  text: string;
+  textStrong: string;
+  fill: string;
+  border: string;
+  soft: string;
+  softStrong: string;
+  surface: string;
+  markBg: string;
+  flashBg: string;
+  onDark?: string;
+}
+
+export interface ShiurAccentPalette {
+  light: Partial<ShiurAccentTokens>;
+  dark: Partial<ShiurAccentTokens>;
+}
 
 export interface BookmarkItem {
   id: string;
@@ -63,6 +83,7 @@ export interface ShiurDefinition {
   themeKey: ShiurThemeKey;
   accentSwatch: string;
   accentLabel: string;
+  accentPalette?: ShiurAccentPalette;
   slideFooterLabel: string;
   polaritiesEyebrow: string;
   polaritiesHeading: string;
