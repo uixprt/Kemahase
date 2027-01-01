@@ -1,9 +1,14 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import crypto from 'crypto';
+import esbuild from 'esbuild';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
+import {pathToFileURL} from 'url';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+import pkg from './package.json';
 import shareMeta from './src/data/shareMeta.json';
 
 function escapeHtml(str: string): string {
@@ -18,9 +23,13 @@ export default defineConfig(() => {
   const rawBase = process.env.VITE_BASE_PATH || '/';
   const basePath = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
   const disablePwa = process.env.VITE_DISABLE_PWA === 'true';
+  const appVersion = process.env.VITE_APP_VERSION || pkg.version;
 
   return {
     base: basePath,
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -72,7 +81,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,jpg}'],
-          globIgnores: ['**/audio/**', '**/assets/aistudio/**', '**/src/assets/**', '**/share/**'],
+          globIgnores: ['**/audio/**', '**/assets/aistudio/**', '**/src/assets/**', '**/share/**', '**/feed/**'],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
             {
@@ -181,6 +190,110 @@ export default defineConfig(() => {
 </html>
 `;
             fs.writeFileSync(path.resolve(shareDir, 'index.html'), html, 'utf8');
+          }
+        },
+      },
+      {
+        name: 'generate-shiurim-feed',
+        apply: 'build',
+        async closeBundle(error?: Error): Promise<void> {
+          if (error || disablePwa) {
+            return;
+          }
+          const distDir = path.resolve(__dirname, 'dist');
+          const assetsDir = path.resolve(distDir, 'assets');
+          const feedDir = path.resolve(distDir, 'feed');
+          const shiurimDir = path.resolve(feedDir, 'shiurim');
+          fs.mkdirSync(shiurimDir, {recursive: true});
+
+          const publicOrigin = shareMeta.siteOrigin.replace(/\/$/, '');
+          const siteBaseUrl = `${publicOrigin}${basePath}`;
+          const assetFiles = fs.existsSync(assetsDir) ? fs.readdirSync(assetsDir) : [];
+
+          const resolveImageUrl = (sourceFile: string): string => {
+            const parsed = path.parse(sourceFile);
+            const matched = assetFiles.find(
+              (name) => name.startsWith(`${parsed.name}-`) && name.endsWith(parsed.ext)
+            );
+            if (matched) {
+              return `${siteBaseUrl}assets/${matched}`;
+            }
+            return `${siteBaseUrl}assets/${parsed.base}`;
+          };
+
+          const tmpOut = path.resolve(os.tmpdir(), `shiuram-feed-${Date.now()}.mjs`);
+          try {
+            await esbuild.build({
+              entryPoints: [path.resolve(__dirname, 'src/data/shiurim/index.ts')],
+              bundle: true,
+              format: 'esm',
+              platform: 'node',
+              outfile: tmpOut,
+              define: {
+                'import.meta.env.BASE_URL': JSON.stringify(basePath),
+                'import.meta.env.VITE_AUDIO_BASE_URL': JSON.stringify(`${siteBaseUrl}audio/`),
+              },
+              plugins: [
+                {
+                  name: 'resolve-hashed-images',
+                  setup(build) {
+                    build.onLoad({filter: /\.(jpg|jpeg|png|webp)$/i}, (args) => ({
+                      contents: `export default ${JSON.stringify(resolveImageUrl(args.path))};`,
+                      loader: 'js',
+                    }));
+                  },
+                },
+              ],
+            });
+
+            const mod = await import(pathToFileURL(tmpOut).href);
+            const shiurim = mod.SHIURIM as Array<Record<string, unknown> & {
+              id: string;
+              addedAt: string;
+              slides: Array<{id: number}>;
+              getSlideBackground: (slideId: number) => unknown;
+            }>;
+
+            const manifestItems = [];
+            for (const shiur of shiurim) {
+              const {getSlideBackground, ...rest} = shiur;
+              const slideBackgrounds: Record<string, unknown> = {};
+              for (const slide of shiur.slides) {
+                slideBackgrounds[String(slide.id)] = getSlideBackground(slide.id);
+              }
+              const defaultSlideBackground =
+                shiur.slides.length > 0 ? slideBackgrounds[String(shiur.slides[0].id)] : null;
+              const serialized = {
+                ...rest,
+                slideBackgrounds,
+                defaultSlideBackground,
+              };
+              const jsonText = JSON.stringify(serialized);
+              const contentHash = crypto.createHash('sha256').update(jsonText).digest('hex').slice(0, 12);
+              const relPath = `feed/shiurim/${encodeURIComponent(shiur.id)}.json`;
+              fs.writeFileSync(path.resolve(shiurimDir, `${shiur.id}.json`), jsonText, 'utf8');
+              manifestItems.push({
+                id: shiur.id,
+                addedAt: shiur.addedAt,
+                contentHash,
+                path: relPath,
+              });
+            }
+
+            const manifest = {
+              version: 1,
+              generatedAt: new Date().toISOString(),
+              items: manifestItems,
+            };
+            fs.writeFileSync(
+              path.resolve(feedDir, 'shiurim-manifest.json'),
+              JSON.stringify(manifest, null, 2),
+              'utf8'
+            );
+          } finally {
+            if (fs.existsSync(tmpOut)) {
+              fs.unlinkSync(tmpOut);
+            }
           }
         },
       },

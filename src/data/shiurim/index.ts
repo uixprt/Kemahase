@@ -47,10 +47,10 @@ export interface ParashaGroup {
   parashiyot: string[];
 }
 
-/** Returns Chumash groups in Torah order containing only parashiyot present in SHIURIM */
-export function getParashaGroups(): ParashaGroup[] {
+/** Returns Chumash groups in Torah order containing only parashiyot present in the given catalog */
+export function getParashaGroups(list: ShiurDefinition[] = SHIURIM): ParashaGroup[] {
   const byChumash = new Map<string, Set<string>>();
-  for (const shiur of SHIURIM) {
+  for (const shiur of list) {
     for (const parasha of getShiurParashiyot(shiur)) {
       const chumash = PARASHA_META.get(parasha)?.chumash ?? shiur.taxonomy.chumash;
       if (!byChumash.has(chumash)) byChumash.set(chumash, new Set());
@@ -78,18 +78,18 @@ export function getParashaGroups(): ParashaGroup[] {
   }));
 }
 
-export function getAllChumashim(): string[] {
-  return Array.from(new Set(SHIURIM.map((s) => s.taxonomy.chumash)));
+export function getAllChumashim(list: ShiurDefinition[] = SHIURIM): string[] {
+  return Array.from(new Set(list.map((s) => s.taxonomy.chumash)));
 }
 
-export function getAllYears(): string[] {
-  return Array.from(new Set(SHIURIM.map((s) => s.taxonomy.year))).sort((a, b) => b.localeCompare(a));
+export function getAllYears(list: ShiurDefinition[] = SHIURIM): string[] {
+  return Array.from(new Set(list.map((s) => s.taxonomy.year))).sort((a, b) => b.localeCompare(a));
 }
 
-export function getAllTopics(): string[] {
-  return Array.from(new Set(SHIURIM.flatMap((s) => s.taxonomy.topics)));
+export function getAllTopics(list: ShiurDefinition[] = SHIURIM): string[] {
+  return Array.from(new Set(list.flatMap((s) => s.taxonomy.topics)));
 }
 
-export function getAllSourceTags(): string[] {
-  return Array.from(new Set(SHIURIM.flatMap((s) => s.taxonomy.sources)));
+export function getAllSourceTags(list: ShiurDefinition[] = SHIURIM): string[] {
+  return Array.from(new Set(list.flatMap((s) => s.taxonomy.sources)));
 }

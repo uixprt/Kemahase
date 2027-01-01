@@ -12,7 +12,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  SHIURIM,
   getAllSourceTags,
   getAllTopics,
   getAllYears,
@@ -25,11 +24,15 @@ import { CustomSelect } from './CustomSelect';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface ArchivePageProps {
+  shiurim: ShiurDefinition[];
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   activeShiurId: string | null;
   onSelectShiur: (shiurId: string, jumpToTime?: string) => void;
   completedByShiur: Record<string, number[]>;
+  isCheckingUpdates: boolean;
+  updateMessage: string | null;
+  onCheckForUpdates: () => void;
 }
 
 type SortMode = 'newest' | 'oldest' | 'duration';
@@ -42,11 +45,15 @@ interface SearchResult {
 }
 
 export function ArchivePage({
+  shiurim,
   theme,
   onToggleTheme,
   activeShiurId,
   onSelectShiur,
   completedByShiur,
+  isCheckingUpdates,
+  updateMessage,
+  onCheckForUpdates,
 }: ArchivePageProps) {
   const [query, setQuery] = useState('');
   const [selectedParasha, setSelectedParasha] = useState<string>('all');
@@ -59,10 +66,10 @@ export function ArchivePage({
 
   const recentShiurim = useMemo(
     () =>
-      [...SHIURIM]
+      [...shiurim]
         .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
         .slice(0, 8),
-    []
+    [shiurim]
   );
 
   useEffect(() => {
@@ -84,18 +91,18 @@ export function ArchivePage({
     el.scrollBy({ left: direction === 'next' ? -step : step, behavior: 'smooth' });
   };
 
-  const parashaGroups = useMemo(() => getParashaGroups(), []);
-  const years = useMemo(() => getAllYears(), []);
-  const topics = useMemo(() => getAllTopics(), []);
-  const sourceTags = useMemo(() => getAllSourceTags(), []);
+  const parashaGroups = useMemo(() => getParashaGroups(shiurim), [shiurim]);
+  const years = useMemo(() => getAllYears(shiurim), [shiurim]);
+  const topics = useMemo(() => getAllTopics(shiurim), [shiurim]);
+  const sourceTags = useMemo(() => getAllSourceTags(shiurim), [shiurim]);
 
   const totalSlides = useMemo(
-    () => SHIURIM.reduce((acc, s) => acc + s.slides.length, 0),
-    []
+    () => shiurim.reduce((acc, s) => acc + s.slides.length, 0),
+    [shiurim]
   );
   const totalLines = useMemo(
-    () => SHIURIM.reduce((acc, s) => acc + s.transcript.length, 0),
-    []
+    () => shiurim.reduce((acc, s) => acc + s.transcript.length, 0),
+    [shiurim]
   );
 
   const hasActiveFilters =
@@ -117,7 +124,7 @@ export function ArchivePage({
     const q = query.trim().toLowerCase();
 
     const filtered: SearchResult[] = [];
-    for (const shiur of SHIURIM) {
+    for (const shiur of shiurim) {
       if (selectedParasha !== 'all' && !getShiurParashiyot(shiur).includes(selectedParasha)) continue;
       if (selectedYear !== 'all' && shiur.taxonomy.year !== selectedYear) continue;
       if (selectedTopic !== 'all' && !shiur.taxonomy.topics.includes(selectedTopic)) continue;
@@ -183,7 +190,7 @@ export function ArchivePage({
     });
 
     return filtered;
-  }, [query, selectedParasha, selectedYear, selectedTopic, selectedSource, sortMode]);
+  }, [shiurim, query, selectedParasha, selectedYear, selectedTopic, selectedSource, sortMode]);
 
   return (
     <div
@@ -261,7 +268,7 @@ export function ArchivePage({
             <div className="grid shrink-0 grid-cols-3 gap-6 border-t border-[#D9D2C4] pt-4 sm:gap-8 lg:border-t-0 lg:pt-0 dark:border-[#2A2E37]">
               <div>
                 <p className="font-mono text-2xl font-medium tabular-nums text-[#1C1917] dark:text-[#F4F0E8]">
-                  {SHIURIM.length}
+                  {shiurim.length}
                 </p>
                 <p className="mt-0.5 text-xs text-[#57534E] dark:text-[#A8A29E]">שיעורים</p>
               </div>
@@ -445,7 +452,7 @@ export function ArchivePage({
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#57534E] dark:text-[#A8A29E]">
             <span>
-              מציג <span className="font-mono font-medium tabular-nums text-[#1C1917] dark:text-[#F4F0E8]">{results.length}</span> מתוך {SHIURIM.length} שיעורים
+              מציג <span className="font-mono font-medium tabular-nums text-[#1C1917] dark:text-[#F4F0E8]">{results.length}</span> מתוך {shiurim.length} שיעורים
             </span>
             {hasActiveFilters && (
               <button
@@ -666,9 +673,26 @@ export function ArchivePage({
             </span>
             <span className="mx-2" aria-hidden="true">·</span>
             <span>שיעורי הגאון ר׳ משה שפירא זצ״ל</span>
+            <span className="mx-2" aria-hidden="true">·</span>
+            <span className="font-mono tabular-nums" dir="ltr">
+              v{__APP_VERSION__}
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <PWAInstallButton variant="footer" />
+            <button
+              type="button"
+              onClick={onCheckForUpdates}
+              disabled={isCheckingUpdates}
+              className="cursor-pointer underline-offset-4 hover:text-[var(--accent-text)] hover:underline disabled:cursor-wait disabled:opacity-60"
+            >
+              {isCheckingUpdates ? 'בודק עדכונים…' : 'בדוק שיעורים חדשים'}
+            </button>
+            {updateMessage && (
+              <span className="text-[var(--accent-text)]" aria-live="polite">
+                {updateMessage}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}

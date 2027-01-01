@@ -26,6 +26,7 @@ import {
   updateNativeMediaPlaybackState,
 } from './utils/nativeMedia';
 import { buildErrorShareText, formatError, reportError } from './utils/errorReporter';
+import { checkAndSyncShiurim, loadMergedLocalCatalog } from './utils/shiurStore';
 import { BookmarkItem, ShiurDefinition, StudyNote, StudyState } from './types';
 
 interface ErrorBoundaryProps {
@@ -295,27 +296,27 @@ function writeShiurSession(shiurId: string, session: SavedSession): void {
   }
 }
 
-function parseRouteFromHash(): AppRoute | null {
+function parseRouteFromHash(catalog: ShiurDefinition[] = SHIURIM): AppRoute | null {
   const hash = window.location.hash.replace(/^#/, '').trim();
   if (!hash || hash === 'home' || hash === 'archive') {
     return { kind: 'archive' };
   }
   if (hash.startsWith('shiur/')) {
     const id = decodeURIComponent(hash.slice('shiur/'.length).split('?')[0]);
-    if (getShiurById(id)) return { kind: 'shiur', shiurId: id };
+    if (catalog.some((s) => s.id === id)) return { kind: 'shiur', shiurId: id };
   }
   if (IN_SHIUR_ANCHORS.has(hash)) {
-    return { kind: 'shiur', shiurId: getLastShiurId() };
+    return { kind: 'shiur', shiurId: getLastShiurId(catalog) };
   }
   return null;
 }
 
-function getLastShiurId(): string {
+function getLastShiurId(catalog: ShiurDefinition[] = SHIURIM): string {
   try {
     const saved = window.localStorage.getItem(LAST_ROUTE_KEY);
     if (saved && saved.startsWith('shiur:')) {
       const id = saved.slice('shiur:'.length);
-      if (getShiurById(id)) return id;
+      if (catalog.some((s) => s.id === id)) return id;
     }
   } catch {
     // ignore
@@ -347,6 +348,9 @@ function findActiveEntryId(entries: TranscriptEntry[], seconds: number): string 
 }
 
 export default function App() {
+  const [catalog, setCatalog] = useState<ShiurDefinition[]>(SHIURIM);
+  const [isCheckingUpdates, setIsCheckingUpdates] = useState(false);
+  const [updateMessage, setUpdateMessage] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<GlobalPrefs>(loadGlobalPrefs);
   const [route, setRoute] = useState<AppRoute>(resolveInitialRoute);
   const [lastShiurId, setLastShiurId] = useState<string>(() => {
@@ -361,6 +365,64 @@ export default function App() {
     }
     return map;
   });
+
+  // Hydrate previously fetched remote shiurim from IndexedDB only (ZERO background network calls)
+  useEffect(() => {
+    let cancelled = false;
+    loadMergedLocalCatalog(SHIURIM)
+      .then((merged) => {
+        if (cancelled) return;
+        setCatalog(merged);
+        const map: Record<string, number[]> = {};
+        for (const s of merged) {
+          map[s.id] = loadShiurState(s.id).completedChapters;
+        }
+        setCompletedSnapshot(map);
+        const fromHash = parseRouteFromHash(merged);
+        if (fromHash && fromHash.kind === 'shiur') {
+          setRoute(fromHash);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleCheckForUpdates = useCallback(async () => {
+    if (isCheckingUpdates) return;
+    setIsCheckingUpdates(true);
+    setUpdateMessage(null);
+    try {
+      const result = await checkAndSyncShiurim(SHIURIM);
+      setCatalog(result.catalog);
+      const map: Record<string, number[]> = {};
+      for (const s of result.catalog) {
+        map[s.id] = loadShiurState(s.id).completedChapters;
+      }
+      setCompletedSnapshot(map);
+
+      if (result.addedCount > 0 && result.updatedCount > 0) {
+        setUpdateMessage(`נוספו ${result.addedCount} ועודכנו ${result.updatedCount} שיעורים`);
+      } else if (result.addedCount > 0) {
+        setUpdateMessage(
+          result.addedCount === 1
+            ? 'נוסף שיעור חדש אחד'
+            : `נוספו ${result.addedCount} שיעורים חדשים`
+        );
+      } else if (result.updatedCount > 0) {
+        setUpdateMessage(
+          result.updatedCount === 1 ? 'עודכן שיעור אחד' : `עודכנו ${result.updatedCount} שיעורים`
+        );
+      } else {
+        setUpdateMessage('הארכיון מעודכן');
+      }
+    } catch {
+      setUpdateMessage('אין חיבור לבדיקת עדכונים');
+    } finally {
+      setIsCheckingUpdates(false);
+    }
+  }, [isCheckingUpdates]);
 
   // Persist global prefs
   useEffect(() => {
@@ -395,7 +457,7 @@ export default function App() {
   // Listen for browser back/forward navigation (including returning to bare /)
   useEffect(() => {
     const syncFromLocation = () => {
-      const next = parseRouteFromHash();
+      const next = parseRouteFromHash(catalog);
       if (!next) return;
       // Preserve in-shiur anchor scrolling without resetting
       const rawHash = window.location.hash.replace(/^#/, '');
@@ -410,7 +472,7 @@ export default function App() {
       window.removeEventListener('hashchange', syncFromLocation);
       window.removeEventListener('popstate', syncFromLocation);
     };
-  }, [route.kind]);
+  }, [route.kind, catalog]);
 
   // Update document title, browser/PWA theme-color, status bar, and social meta tags
   useEffect(() => {
@@ -433,7 +495,7 @@ export default function App() {
       return;
     }
 
-    const shiur = getShiurById(route.shiurId);
+    const shiur = catalog.find((s) => s.id === route.shiurId) ?? getShiurById(route.shiurId);
     if (shiur) {
       const shiurShare = shareMeta.shiurim.find((item) => item.id === shiur.id);
       const title = shiurShare?.title ?? `${shiur.shortTitle} | שיעור״ם — שיעורי הגאון ר׳ משה שפירא זצ״ל`;
@@ -455,7 +517,7 @@ export default function App() {
       setMetaTag('meta[name="twitter:description"]', description);
       setMetaTag('meta[name="twitter:image"]', imageUrl);
     }
-  }, [route, prefs.theme]);
+  }, [route, prefs.theme, catalog]);
 
   const handleToggleTheme = useCallback(() => {
     setPrefs((prev) => ({
@@ -471,7 +533,7 @@ export default function App() {
   const handleOpenArchive = useCallback(() => {
     // Refresh completion counts before displaying archive
     const map: Record<string, number[]> = {};
-    for (const s of SHIURIM) {
+    for (const s of catalog) {
       map[s.id] = loadShiurState(s.id).completedChapters;
     }
     setCompletedSnapshot(map);
@@ -480,7 +542,7 @@ export default function App() {
       window.history.pushState(null, '', window.location.pathname + window.location.search);
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [catalog]);
 
   const handleSelectShiur = useCallback((shiurId: string, jumpToTime?: string) => {
     setPendingArchiveJumpTime(jumpToTime ?? null);
@@ -492,16 +554,23 @@ export default function App() {
   if (route.kind === 'archive') {
     return (
       <ArchivePage
+        shiurim={catalog}
         theme={prefs.theme}
         onToggleTheme={handleToggleTheme}
         activeShiurId={lastShiurId}
         onSelectShiur={handleSelectShiur}
         completedByShiur={completedSnapshot}
+        isCheckingUpdates={isCheckingUpdates}
+        updateMessage={updateMessage}
+        onCheckForUpdates={handleCheckForUpdates}
       />
     );
   }
 
-  const activeShiur = getShiurById(route.shiurId) ?? getShiurById(DEFAULT_SHIUR_ID) ?? SHIURIM[0];
+  const activeShiur =
+    catalog.find((s) => s.id === route.shiurId) ??
+    getShiurById(DEFAULT_SHIUR_ID) ??
+    catalog[0];
 
   return (
     <ShiurErrorBoundary key={`eb-${activeShiur.id}`} onGoHome={handleOpenArchive}>

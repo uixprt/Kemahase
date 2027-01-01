@@ -7,7 +7,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -41,11 +41,48 @@ jobs:
             npm install --no-audit --no-fund
           fi
 
+      - name: Auto-bump micro version
+        id: ver
+        run: |
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const parts = String(pkg.version || "0.0.4").split(".").map((n) => parseInt(n, 10) || 0);
+            while (parts.length < 3) parts.push(0);
+            const [major, minor, patch] = parts;
+            const nextPatch = patch + 1;
+            const nextVersion = `${major}.${minor}.${nextPatch}`;
+            const versionCode = major * 10000 + minor * 100 + nextPatch;
+            pkg.version = nextVersion;
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n", "utf8");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${nextVersion}\nversion_code=${versionCode}\n`);
+            console.log(`Bumped version: ${major}.${minor}.${patch} -> ${nextVersion} (versionCode ${versionCode})`);
+          '
+
+      - name: Commit bumped version to repository
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          BRANCH=$(git symbolic-ref --short -q HEAD || true)
+          if [ -z "$BRANCH" ]; then
+            echo "Detached HEAD; skipping version commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m "chore(android): bump version to v${{ steps.ver.outputs.version }} [skip ci]"
+          git pull --rebase origin "$BRANCH" || true
+          git push origin "HEAD:$BRANCH" || echo "::warning::Could not push bumped version to $BRANCH; APK still uses v${{ steps.ver.outputs.version }}"
+
       - name: Build lean web bundle for Android
         env:
           VITE_BASE_PATH: ./
           VITE_DISABLE_PWA: 'true'
           VITE_AUDIO_BASE_URL: https://uixprt.github.io/Kemahase/audio/
+          VITE_APP_VERSION: ${{ steps.ver.outputs.version }}
         run: npm run build
 
       - name: Prepare compact dist-native directory
@@ -56,6 +93,7 @@ jobs:
                  dist-native/assets/aistudio \
                  dist-native/src \
                  dist-native/share \
+                 dist-native/feed \
                  dist-native/og \
                  dist-native/sw.js \
                  dist-native/registerSW.js \
@@ -88,10 +126,14 @@ jobs:
           bg_hex = (248, 246, 241, 255)  # #F8F6F1
           res_dir = "android/app/src/main/res"
 
-          # Add androidx.media dependency for MediaSessionCompat & MediaStyle notification
+          # Set Android versionCode and versionName + add androidx.media dependency
           gradle_path = "android/app/build.gradle"
           with open(gradle_path, "r", encoding="utf-8") as f:
               gradle = f.read()
+          ver_name = "${{ steps.ver.outputs.version }}"
+          ver_code = "${{ steps.ver.outputs.version_code }}"
+          gradle = re.sub(r"versionCode\s+\d+", f"versionCode {ver_code}", gradle, count=1)
+          gradle = re.sub(r'versionName\s+"[^"]*"', f'versionName "{ver_name}"', gradle, count=1)
           media_dep = '    implementation "androidx.media:media:1.7.0"\n'
           if "androidx.media:media:" not in gradle:
               gradle, count = re.subn(
@@ -101,8 +143,8 @@ jobs:
                   count=1,
               )
               assert count == 1, "Could not locate dependencies block in android/app/build.gradle"
-              with open(gradle_path, "w", encoding="utf-8") as f:
-                  f.write(gradle)
+          with open(gradle_path, "w", encoding="utf-8") as f:
+              f.write(gradle)
 
           # Ensure UTF-8 app name & package display name in strings.xml
           strings_path = os.path.join(res_dir, "values", "strings.xml")
@@ -234,12 +276,12 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../shiuram-android.apk
-          ls -lh ../shiuram-android.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "../shiuram-android-v${{ steps.ver.outputs.version }}.apk"
+          ls -lh "../shiuram-android-v${{ steps.ver.outputs.version }}.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: shiuram-android-apk
-          path: shiuram-android.apk
+          path: shiuram-android-v${{ steps.ver.outputs.version }}.apk
           retention-days: 90
