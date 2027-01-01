@@ -10,9 +10,6 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
-import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -66,28 +63,12 @@ public class ShiurMediaService extends Service {
     private static volatile float pendingPlaybackRate = 1.0f;
 
     private MediaSessionCompat mediaSession;
-    private AudioManager audioManager;
-    private AudioFocusRequest audioFocusRequest;
     private PowerManager.WakeLock wakeLock;
     private final ExecutorService artworkExecutor = Executors.newSingleThreadExecutor();
 
     private volatile String loadedArtworkUrl = null;
     private volatile Bitmap currentArtwork = null;
     private boolean isInForeground = false;
-    private boolean hasAudioFocus = false;
-
-    private final AudioManager.OnAudioFocusChangeListener focusListener = focusChange -> {
-        if (focusChange == AudioManager.AUDIOFOCUS_LOSS
-                || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-            hasAudioFocus = false;
-            pendingPlaying = false;
-            releaseWakeLock();
-            updatePlaybackStateAndNotification();
-            ShiurMediaPlugin.dispatchMediaAction("pause", null, null);
-        } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
-            hasAudioFocus = true;
-        }
-    };
 
     static void updateMetadata(
             Context context,
@@ -129,7 +110,6 @@ public class ShiurMediaService extends Service {
         ShiurMediaService svc = instance;
         if (svc != null) {
             if (isPlaying) {
-                svc.acquireAudioFocus();
                 svc.acquireWakeLock();
                 svc.promoteOrNotify(true);
             } else {
@@ -173,7 +153,6 @@ public class ShiurMediaService extends Service {
     public void onCreate() {
         super.onCreate();
         instance = this;
-        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         createNotificationChannel();
         initMediaSession();
         applyMetadataAndArtwork();
@@ -205,7 +184,6 @@ public class ShiurMediaService extends Service {
 
         applyMetadataAndArtwork();
         if (pendingPlaying || ACTION_START_PLAY.equals(action)) {
-            acquireAudioFocus();
             acquireWakeLock();
             promoteOrNotify(true);
         } else {
@@ -231,7 +209,6 @@ public class ShiurMediaService extends Service {
     @Override
     public void onDestroy() {
         releaseWakeLock();
-        abandonAudioFocus();
         if (mediaSession != null) {
             mediaSession.setActive(false);
             mediaSession.release();
@@ -550,42 +527,6 @@ public class ShiurMediaService extends Service {
         }
     }
 
-    private void acquireAudioFocus() {
-        if (audioManager == null || hasAudioFocus) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            AudioAttributes attrs = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build();
-            audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                    .setAudioAttributes(attrs)
-                    .setOnAudioFocusChangeListener(focusListener)
-                    .build();
-            int res = audioManager.requestAudioFocus(audioFocusRequest);
-            hasAudioFocus = (res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
-        } else {
-            @SuppressWarnings("deprecation")
-            int res = audioManager.requestAudioFocus(
-                    focusListener,
-                    AudioManager.STREAM_MUSIC,
-                    AudioManager.AUDIOFOCUS_GAIN
-            );
-            hasAudioFocus = (res == AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
-        }
-    }
-
-    private void abandonAudioFocus() {
-        if (audioManager == null) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
-            audioManager.abandonAudioFocusRequest(audioFocusRequest);
-            audioFocusRequest = null;
-        } else {
-            @SuppressWarnings("deprecation")
-            int ignored = audioManager.abandonAudioFocus(focusListener);
-        }
-        hasAudioFocus = false;
-    }
-
     private void acquireWakeLock() {
         if (wakeLock == null) {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
@@ -611,7 +552,6 @@ public class ShiurMediaService extends Service {
 
     private void stopPlaybackAndSelf() {
         releaseWakeLock();
-        abandonAudioFocus();
         if (mediaSession != null) {
             mediaSession.setActive(false);
         }
