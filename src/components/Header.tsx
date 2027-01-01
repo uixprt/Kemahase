@@ -1,4 +1,4 @@
-import { LayoutGrid, Library, Maximize2, Menu, Moon, Presentation, Sun, X } from 'lucide-react';
+import { LayoutGrid, Maximize2, Menu, Moon, Presentation, Sun, X } from 'lucide-react';
 import { useState } from 'react';
 import { BrandMark } from './BrandMark';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -40,8 +40,8 @@ export function Header({
         <button
           type="button"
           onClick={onOpenArchive}
-          aria-label="לארכיון השיעורים — שיעור״ם (שיעורי הגאון ר׳ משה שפירא זצ״ל)"
-          title="לארכיון השיעורים"
+          aria-label="לדף הבית — שיעור״ם (שיעורי הגאון ר׳ משה שפירא זצ״ל)"
+          title="לדף הבית"
           className="group inline-flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-sm py-1 text-right transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)]"
         >
           <BrandMark className="h-9 w-9 transition-transform group-hover:scale-[1.03]" tone="accent" />
@@ -172,17 +172,6 @@ export function Header({
               ) : (
                 <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
               )}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onOpenArchive();
-                setMobileMenuOpen(false);
-              }}
-              className="flex min-h-[44px] w-full cursor-pointer items-center justify-between border-b border-[#D9D2C4] text-right text-sm font-medium text-[#1C1917] dark:border-[#2A2E37] dark:text-[#F4F0E8]"
-            >
-              <span>ארכיון השיעורים (שיעור״ם)</span>
-              <Library className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
             </button>
             <PWAInstallButton variant="menu" onAfterAction={() => setMobileMenuOpen(false)} />
             {NAV_LINKS.map((link) => (

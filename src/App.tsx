@@ -187,8 +187,9 @@ function writeShiurSession(shiurId: string, session: SavedSession): void {
 
 function parseRouteFromHash(): AppRoute | null {
   const hash = window.location.hash.replace(/^#/, '').trim();
-  if (!hash) return null;
-  if (hash === 'archive') return { kind: 'archive' };
+  if (!hash || hash === 'home' || hash === 'archive') {
+    return { kind: 'archive' };
+  }
   if (hash.startsWith('shiur/')) {
     const id = decodeURIComponent(hash.slice('shiur/'.length).split('?')[0]);
     if (getShiurById(id)) return { kind: 'shiur', shiurId: id };
@@ -215,17 +216,7 @@ function getLastShiurId(): string {
 function resolveInitialRoute(): AppRoute {
   const fromHash = parseRouteFromHash();
   if (fromHash) return fromHash;
-  try {
-    const saved = window.localStorage.getItem(LAST_ROUTE_KEY);
-    if (saved === 'archive') return { kind: 'archive' };
-    if (saved && saved.startsWith('shiur:')) {
-      const id = saved.slice('shiur:'.length);
-      if (getShiurById(id)) return { kind: 'shiur', shiurId: id };
-    }
-  } catch {
-    // ignore
-  }
-  return { kind: 'shiur', shiurId: DEFAULT_SHIUR_ID };
+  return { kind: 'archive' };
 }
 
 function findActiveEntryId(entries: TranscriptEntry[], seconds: number): string | null {
@@ -280,24 +271,20 @@ export default function App() {
     }
   }, [prefs.theme]);
 
-  // Sync route changes with localStorage and hash
+  // Remember the last studied shiur for the homepage "המשך לשיעור האחרון" action
   useEffect(() => {
+    if (route.kind !== 'shiur') return;
     try {
-      window.localStorage.setItem(
-        LAST_ROUTE_KEY,
-        route.kind === 'archive' ? 'archive' : `shiur:${route.shiurId}`
-      );
+      window.localStorage.setItem(LAST_ROUTE_KEY, `shiur:${route.shiurId}`);
     } catch {
       // ignore
     }
-    if (route.kind === 'shiur') {
-      setLastShiurId(route.shiurId);
-    }
+    setLastShiurId(route.shiurId);
   }, [route]);
 
-  // Listen for browser back/forward hash navigation
+  // Listen for browser back/forward navigation (including returning to bare /)
   useEffect(() => {
-    const onHashChange = () => {
+    const syncFromLocation = () => {
       const next = parseRouteFromHash();
       if (!next) return;
       // Preserve in-shiur anchor scrolling without resetting
@@ -307,8 +294,12 @@ export default function App() {
       }
       setRoute(next);
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('hashchange', syncFromLocation);
+    window.addEventListener('popstate', syncFromLocation);
+    return () => {
+      window.removeEventListener('hashchange', syncFromLocation);
+      window.removeEventListener('popstate', syncFromLocation);
+    };
   }, [route.kind]);
 
   // Update document title, browser/PWA theme-color, status bar, and social meta tags
@@ -376,7 +367,9 @@ export default function App() {
     }
     setCompletedSnapshot(map);
     setRoute({ kind: 'archive' });
-    window.location.hash = '#archive';
+    if (window.location.hash) {
+      window.history.pushState(null, '', window.location.pathname + window.location.search);
+    }
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
@@ -765,6 +758,104 @@ function ShiurStudyView({
     });
   }, []);
 
+  // Keep latest callbacks in a ref so Media Session action handlers register once per shiur
+  const mediaHandlersRef = useRef({
+    play: () => {},
+    pause: () => {},
+    seekBackward: (_offset: number) => {},
+    seekForward: (_offset: number) => {},
+    seekTo: (_seconds: number) => {},
+  });
+  mediaHandlersRef.current = {
+    play: () => {
+      if (!hasAudio || !audioRefEl) return;
+      if (audioRefEl.paused) handleTogglePlay();
+    },
+    pause: () => {
+      if (!hasAudio || !audioRefEl) return;
+      pendingSeekShouldPlayRef.current = false;
+      audioRefEl.pause();
+    },
+    seekBackward: (offset) => handleSkip(-offset),
+    seekForward: (offset) => handleSkip(offset),
+    seekTo: (seconds) => handleSeek(seconds),
+  };
+
+  // Send shiur title, speaker, and page hero artwork to Android / system media player
+  useEffect(() => {
+    if (!hasAudio || typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const ms = navigator.mediaSession;
+    const artworkUrl = new URL(shiur.heroImage, window.location.href).href;
+
+    try {
+      ms.metadata = new MediaMetadata({
+        title: shiur.title,
+        artist: 'הגאון ר׳ משה שפירא זצ״ל',
+        album: shiur.subtitleMeta ? `שיעור״ם · ${shiur.subtitleMeta}` : 'שיעור״ם',
+        artwork: [{ src: artworkUrl, type: 'image/jpeg' }],
+      });
+    } catch {
+      // Ignore MediaMetadata errors on unsupported platforms
+    }
+
+    const actions: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
+      ['play', () => mediaHandlersRef.current.play()],
+      ['pause', () => mediaHandlersRef.current.pause()],
+      ['seekbackward', (details) => mediaHandlersRef.current.seekBackward(details.seekOffset ?? 10)],
+      ['seekforward', (details) => mediaHandlersRef.current.seekForward(details.seekOffset ?? 10)],
+      [
+        'seekto',
+        (details) => {
+          if (typeof details.seekTime === 'number' && Number.isFinite(details.seekTime)) {
+            mediaHandlersRef.current.seekTo(details.seekTime);
+          }
+        },
+      ],
+    ];
+
+    for (const [action, handler] of actions) {
+      try {
+        ms.setActionHandler(action, handler);
+      } catch {
+        // Unsupported action on this browser
+      }
+    }
+
+    return () => {
+      try {
+        ms.metadata = null;
+        ms.playbackState = 'none';
+      } catch {
+        // ignore
+      }
+      for (const [action] of actions) {
+        try {
+          ms.setActionHandler(action, null);
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [hasAudio, shiur.id, shiur.title, shiur.subtitleMeta, shiur.heroImage]);
+
+  // Sync playback state and scrubber position with Android / system media notification
+  useEffect(() => {
+    if (!hasAudio || typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const ms = navigator.mediaSession;
+    try {
+      ms.playbackState = isPlaying ? 'playing' : 'paused';
+      if (duration > 0 && Number.isFinite(duration) && typeof ms.setPositionState === 'function') {
+        ms.setPositionState({
+          duration,
+          playbackRate: playbackRate > 0 ? playbackRate : 1,
+          position: Math.max(0, Math.min(duration, currentTime)),
+        });
+      }
+    } catch {
+      // Ignore out-of-range position state updates
+    }
+  }, [hasAudio, isPlaying, currentTime, duration, playbackRate]);
+
   const handlePlayEntry = useCallback(
     (entry: TranscriptEntry) => {
       if (!hasAudio) return;
@@ -994,7 +1085,7 @@ function ShiurStudyView({
               onClick={onOpenArchive}
               className="cursor-pointer hover:text-[var(--accent-text)]"
             >
-              ארכיון השיעורים
+              דף הבית
             </button>
             <a href="#top" className="hover:text-[var(--accent-text)]">
               חזרה לראש הדף
