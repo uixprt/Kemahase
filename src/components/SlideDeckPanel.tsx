@@ -6,15 +6,12 @@ import {
   ChevronRight,
   Copy,
   LayoutGrid,
-  Loader2,
   Maximize2,
   Minimize2,
   NotebookPen,
   Pause,
   Play,
   RefreshCw,
-  RotateCcw,
-  RotateCw,
   X,
 } from 'lucide-react';
 import { ShiurSlide } from '../data/slidesData';
@@ -67,17 +64,6 @@ export function findSlideIndexForSeconds(slides: ShiurSlide[], seconds: number):
   return candidate;
 }
 
-function formatClock(totalSeconds: number): string {
-  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return '00:00';
-  const rounded = Math.floor(totalSeconds);
-  const hours = Math.floor(rounded / 3600);
-  const minutes = Math.floor((rounded % 3600) / 60);
-  const seconds = rounded % 60;
-  const mm = String(minutes).padStart(2, '0');
-  const ss = String(seconds).padStart(2, '0');
-  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
-}
-
 const FONT_SIZE_CLASSES: Record<'sm' | 'base' | 'lg' | 'xl', string> = {
   sm: 'text-[15px] leading-[1.8]',
   base: 'text-[17px] leading-[1.85]',
@@ -93,20 +79,14 @@ export function SlideDeckPanel({
   syncWithAudio,
   onChangeSyncWithAudio,
   currentTime,
-  isBuffering,
-  duration,
-  playbackRate,
   isPlaying,
   activeEntryId,
   bookmarks,
   fontSize,
   onPlayEntry,
   onPlaySeconds,
-  onTogglePlay,
   onTogglePause,
   onSeek,
-  onSkip,
-  onCycleSpeed,
   onToggleBookmark,
   onQuickNote,
   slideLaunchRequest,
@@ -312,25 +292,6 @@ export function SlideDeckPanel({
     }
   };
 
-  const handleScrub = (seconds: number) => {
-    if (!hasAudio) return;
-    ignoreAudioSyncUntilRef.current = 0;
-    prevCurrentTimeRef.current = seconds;
-    onSeek(seconds);
-    if (syncWithAudio) {
-      const idx = findSlideIndexForSeconds(slides, seconds);
-      if (idx >= 0 && idx !== safeIndex) {
-        onSelectSlideIndex(idx);
-      }
-    }
-  };
-
-  const handleSkipSynced = (delta: number) => {
-    if (!hasAudio) return;
-    ignoreAudioSyncUntilRef.current = 0;
-    onSkip(delta);
-  };
-
   const handlePlayTranscriptEntry = (entry: TranscriptEntry) => {
     if (!hasAudio) return;
     ignoreAudioSyncUntilRef.current = 0;
@@ -351,7 +312,7 @@ export function SlideDeckPanel({
         ref={viewerRef}
         className={
           activeFs
-            ? 'fixed inset-0 z-50 flex flex-col justify-start overflow-y-auto bg-[#F8F6F1] px-4 py-5 sm:justify-center sm:p-8 dark:bg-[#0E1117]'
+            ? 'fixed top-0 right-0 left-0 bottom-[calc(63px+env(safe-area-inset-bottom))] z-50 flex flex-col justify-start overflow-y-auto overscroll-contain bg-[#F8F6F1] px-4 py-4 sm:justify-center sm:p-8 dark:bg-[#0E1117]'
             : 'border border-[#D9D2C4] bg-[#F5F2EB]/60 p-3 sm:p-5 dark:border-[#2A2E37] dark:bg-[#14171D]'
         }
       >
@@ -365,15 +326,15 @@ export function SlideDeckPanel({
           <div className="sr-only" aria-live="polite">
             שקף {slide.number} מתוך {slides.length}: {slide.title}
           </div>
-          {/* Slide Top Action Row */}
+          {/* Slide Top Action Row — in mobile fullscreen, only Exit stays beside counter/time */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 text-[#57534E] dark:text-[#B4B0A8]">
-              <span className="font-mono font-semibold tabular-nums text-[var(--accent-text)]">
+            <div className="flex min-w-0 items-center gap-2 text-[#57534E] dark:text-[#B4B0A8]">
+              <span className="shrink-0 font-mono font-semibold tabular-nums text-[var(--accent-text)]">
                 שקף {slide.number} / {slides.length}
               </span>
               <span aria-hidden="true">·</span>
               <span
-                className="inline-flex items-center gap-1 font-mono tabular-nums [unicode-bidi:isolate]"
+                className="inline-flex shrink-0 items-center gap-1 font-mono tabular-nums [unicode-bidi:isolate]"
                 dir="ltr"
               >
                 <span>{slide.time}</span>
@@ -382,7 +343,7 @@ export function SlideDeckPanel({
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
               {!activeFs && hasAudio && (
                 <button
                   type="button"
@@ -410,7 +371,9 @@ export function SlideDeckPanel({
                   aria-pressed={syncWithAudio}
                   title="מעבר שקפים אוטומטי לפי התקדמות ההשמעה"
                   aria-label="סנכרון אוטומטי עם השמע"
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-sm border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] sm:h-8 ${
+                  className={`${
+                    activeFs ? 'hidden sm:inline-flex' : 'inline-flex'
+                  } h-9 items-center gap-1.5 rounded-sm border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] sm:h-8 ${
                     syncWithAudio
                       ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
                       : 'border-[#D9D2C4] text-[#57534E] hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] dark:border-[#2A2E37] dark:text-[#A8A29E]'
@@ -427,7 +390,9 @@ export function SlideDeckPanel({
                 aria-expanded={showOverview}
                 aria-label={`תצוגת כל ${slides.length} השקפים`}
                 title={`כל השקפים (${slides.length})`}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-sm border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] sm:h-8 ${
+                className={`${
+                  activeFs ? 'hidden sm:inline-flex' : 'inline-flex'
+                } h-9 items-center gap-1.5 rounded-sm border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] sm:h-8 ${
                   showOverview
                     ? 'border-[var(--accent-fill)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
                     : 'border-[#D9D2C4] text-[#57534E] hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] dark:border-[#2A2E37] dark:text-[#A8A29E]'
@@ -609,145 +574,71 @@ export function SlideDeckPanel({
                   })}
                 </div>
 
-                {activeFs && hasAudio ? (
-                  <div className="flex flex-col gap-2.5 md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:gap-3">
-                    <div
-                      role="group"
-                      aria-label="נגן שמע במסך מלא"
-                      dir="ltr"
-                      className="flex w-full min-w-0 flex-col gap-2 rounded-sm border border-[#D9D2C4] bg-[#FCFBF8] px-3 py-2.5 md:order-2 md:flex-row md:items-center md:gap-2.5 md:py-2 dark:border-[#282F3D] dark:bg-[#151923]"
-                    >
-                      <div className="flex w-full min-w-0 items-center gap-2 md:order-2 md:flex-1">
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#3F3A36] dark:text-[#D5D0C6]">
-                          {formatClock(currentTime)}
-                        </span>
-                        <input
-                          type="range"
-                          min={0}
-                          max={duration > 0 ? duration : 1}
-                          step={0.5}
-                          value={Math.min(currentTime, duration > 0 ? duration : 1)}
-                          onChange={(e) => handleScrub(Number(e.target.value))}
-                          aria-label="התקדמות השמע"
-                          className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[var(--accent-fill)]"
-                        />
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#78716C] dark:text-[#9CA3AF]">
-                          {formatClock(duration)}
-                        </span>
-                      </div>
+                <div className="flex items-center justify-between gap-2 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => goToSlide(safeIndex - 1)}
+                    disabled={safeIndex === 0}
+                    className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-[#D9D2C4] bg-white px-3 text-xs font-medium text-[#1C1917] transition-colors hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] disabled:opacity-40 sm:h-9 sm:gap-1.5 sm:px-3.5 dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    <span className={activeFs ? 'sm:hidden' : 'hidden'}>הקודם</span>
+                    <span className={activeFs ? 'hidden sm:inline' : 'inline'}>השקף הקודם</span>
+                  </button>
 
-                      <div className="flex w-full items-center justify-between gap-2 md:order-1 md:w-auto md:justify-start md:gap-1.5">
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleSkipSynced(-10)}
-                            aria-label="אחורה 10 שניות"
-                            title="אחורה 10 שניות"
-                            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[#44403C] transition-colors hover:bg-[#EFECE4] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-fill)] md:h-8 md:w-8 dark:text-[#D5D0C6] dark:hover:bg-[#232936]"
-                          >
-                            <RotateCcw className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={onTogglePlay}
-                            aria-label={isPlaying ? 'השהה השמעה' : 'נגן השמעה'}
-                            title={isPlaying ? 'השהה' : 'נגן'}
-                            className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-sm bg-[var(--accent-primary)] text-white transition-colors hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] md:h-9 md:w-9"
-                          >
-                            {isBuffering ? (
-                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                            ) : isPlaying ? (
-                              <Pause className="h-4 w-4" aria-hidden="true" />
-                            ) : (
-                              <Play className="h-4 w-4" aria-hidden="true" />
-                            )}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleSkipSynced(10)}
-                            aria-label="קדימה 10 שניות"
-                            title="קדימה 10 שניות"
-                            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[#44403C] transition-colors hover:bg-[#EFECE4] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-fill)] md:h-8 md:w-8 dark:text-[#D5D0C6] dark:hover:bg-[#232936]"
-                          >
-                            <RotateCw className="h-4 w-4 md:h-3.5 md:w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-
+                  {activeFs && (
+                    <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+                      {hasAudio && (
                         <button
                           type="button"
-                          onClick={onCycleSpeed}
-                          aria-label={`מהירות השמעה: ${playbackRate}x`}
-                          title="שנה מהירות השמעה"
-                          className="inline-flex h-8 min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-sm border border-[#D9D2C4] px-2 font-mono text-[11px] font-medium tabular-nums text-[#1C1917] transition-colors hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-fill)] md:hidden dark:border-[#2E3442] dark:text-[#F4F0E8]"
+                          onClick={handleToggleSync}
+                          aria-pressed={syncWithAudio}
+                          title="סנכרון אוטומטי עם השמע"
+                          aria-label="סנכרון אוטומטי עם השמע"
+                          className={`inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] ${
+                            syncWithAudio
+                              ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                              : 'border-[#D9D2C4] bg-white text-[#57534E] hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] dark:border-[#2E3442] dark:bg-[#181C23] dark:text-[#A8A29E]'
+                          }`}
                         >
-                          {playbackRate}×
+                          <RefreshCw className="h-4 w-4" aria-hidden="true" />
                         </button>
-                      </div>
+                      )}
 
                       <button
                         type="button"
-                        onClick={onCycleSpeed}
-                        aria-label={`מהירות השמעה: ${playbackRate}x`}
-                        title="שנה מהירות השמעה"
-                        className="hidden h-8 min-w-[42px] shrink-0 cursor-pointer items-center justify-center rounded-sm border border-[#D9D2C4] px-1.5 font-mono text-[11px] font-medium tabular-nums text-[#1C1917] transition-colors hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-fill)] md:order-3 md:inline-flex dark:border-[#2E3442] dark:text-[#F4F0E8]"
+                        onClick={() => setShowOverview((prev) => !prev)}
+                        aria-expanded={showOverview}
+                        aria-label={`תצוגת כל ${slides.length} השקפים`}
+                        title={`כל השקפים (${slides.length})`}
+                        className={`inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] ${
+                          showOverview
+                            ? 'border-[var(--accent-fill)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                            : 'border-[#D9D2C4] bg-white text-[#57534E] hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] dark:border-[#2E3442] dark:bg-[#181C23] dark:text-[#A8A29E]'
+                        }`}
                       >
-                        {playbackRate}×
+                        <LayoutGrid className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
+                  )}
 
-                    <div className="flex w-full items-center justify-between gap-2 md:contents">
-                      <button
-                        type="button"
-                        onClick={() => goToSlide(safeIndex - 1)}
-                        disabled={safeIndex === 0}
-                        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-sm border border-[#D9D2C4] bg-white px-4 text-xs font-medium text-[#1C1917] transition-colors hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] disabled:opacity-40 md:order-1 md:h-11 dark:border-[#2E3442] dark:bg-[#151923] dark:text-[#F4F0E8]"
-                      >
-                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                        <span>השקף הקודם</span>
-                      </button>
+                  <p className="hidden min-w-0 truncate text-center text-xs text-[#57534E] sm:block dark:text-[#A8A29E]">
+                    {slide.title}
+                    <span className="mx-2 text-[#A8A29E]" aria-hidden="true">·</span>
+                    <span>אפשר לדפדף גם בחצי המקלדת</span>
+                  </p>
 
-                      <button
-                        type="button"
-                        onClick={() => goToSlide(safeIndex + 1)}
-                        disabled={safeIndex === slides.length - 1}
-                        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-sm border border-[#D9D2C4] bg-white px-4 text-xs font-medium text-[#1C1917] transition-colors hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] disabled:opacity-40 md:order-3 md:h-11 dark:border-[#2E3442] dark:bg-[#151923] dark:text-[#F4F0E8]"
-                      >
-                        <span>השקף הבא</span>
-                        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-between gap-2 sm:gap-3">
-                    <button
-                      type="button"
-                      onClick={() => goToSlide(safeIndex - 1)}
-                      disabled={safeIndex === 0}
-                      className="inline-flex h-10 shrink-0 items-center gap-1 rounded-sm border border-[#D9D2C4] bg-white px-3 text-xs font-medium text-[#1C1917] transition-colors hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] disabled:opacity-40 sm:h-9 sm:gap-1.5 sm:px-3.5 dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
-                    >
-                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                      <span>השקף הקודם</span>
-                    </button>
-
-                    <p className="hidden min-w-0 truncate text-center text-xs text-[#57534E] sm:block dark:text-[#A8A29E]">
-                      {slide.title}
-                      <span className="mx-2 text-[#A8A29E]" aria-hidden="true">·</span>
-                      <span>אפשר לדפדף גם בחצי המקלדת</span>
-                    </p>
-
-                    <button
-                      type="button"
-                      onClick={() => goToSlide(safeIndex + 1)}
-                      disabled={safeIndex === slides.length - 1}
-                      className="inline-flex h-10 shrink-0 items-center gap-1 rounded-sm border border-[#D9D2C4] bg-white px-3 text-xs font-medium text-[#1C1917] transition-colors hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] disabled:opacity-40 sm:h-9 sm:gap-1.5 sm:px-3.5 dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
-                    >
-                      <span>השקף הבא</span>
-                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => goToSlide(safeIndex + 1)}
+                    disabled={safeIndex === slides.length - 1}
+                    className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-[#D9D2C4] bg-white px-3 text-xs font-medium text-[#1C1917] transition-colors hover:border-[var(--accent-fill)] hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] disabled:opacity-40 sm:h-9 sm:gap-1.5 sm:px-3.5 dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
+                  >
+                    <span className={activeFs ? 'sm:hidden' : 'hidden'}>הבא</span>
+                    <span className={activeFs ? 'hidden sm:inline' : 'inline'}>השקף הבא</span>
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             </>
           )}
