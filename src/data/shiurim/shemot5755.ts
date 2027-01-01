@@ -3,6 +3,7 @@ import { TRANSCRIPT_ENTRIES } from '../transcriptData';
 import { SHIUR_SLIDES } from '../slidesData';
 import { getSlideBackground } from '../slideBackgrounds';
 import { ShiurDefinition } from '../../types';
+import { getAudioUrl } from './mediaUrl';
 
 export const SHEMOT_5755_SHIUR: ShiurDefinition = {
   id: 'shemot-5755-kemaase',
@@ -22,7 +23,7 @@ export const SHEMOT_5755_SHIUR: ShiurDefinition = {
   timeRangeLabel: '00:12 – 1:10:37',
   addedAt: '2026-12-30',
   addedDateLabel: '30.12.2026',
-  audioUrl: `${import.meta.env.BASE_URL}audio/shemot-5755-kemaase-eretz-mitzrayim.mp3`,
+  audioUrl: getAudioUrl('shemot-5755-kemaase-eretz-mitzrayim.mp3'),
   audioLabel: '389 שמות תשנ״ה — אמונה, תפילה וצורה · כמעשה ארץ מצרים אשר ישבתם בה',
   themeKey: 'lapis',
   accentSwatch: '#1E3A8A',

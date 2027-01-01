@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.uixprt.kemahase",
+  "appName": "שיעור״ם",
+  "webDir": "dist-native",
+  "backgroundColor": "#F8F6F1",
+  "server": {
+    "androidScheme": "https"
+  }
+}

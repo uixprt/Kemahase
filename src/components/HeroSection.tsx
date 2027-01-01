@@ -1,6 +1,7 @@
 import { ArrowDownLeft, Check, LayoutGrid, Maximize2, Presentation, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import shareMeta from '../data/shareMeta.json';
+import { getPublicSiteBaseUrl } from '../data/shiurim/mediaUrl';
 import { ShiurDefinition } from '../types';
 
 interface HeroSectionProps {
@@ -30,9 +31,9 @@ export function HeroSection({
 
   const handleShareShiur = async () => {
     const meta = shareMeta.shiurim.find((item) => item.id === shiur.id);
-    const origin = shareMeta.siteOrigin.replace(/\/$/, '');
+    const siteBaseUrl = getPublicSiteBaseUrl();
     const shareUrl = meta
-      ? `${origin}${import.meta.env.BASE_URL}share/${encodeURIComponent(shiur.id)}/`
+      ? `${siteBaseUrl}share/${encodeURIComponent(shiur.id)}/`
       : window.location.href;
     const shareTitle = meta?.title ?? shiur.title;
     const shareText = meta?.description ?? shiur.heroSummary;

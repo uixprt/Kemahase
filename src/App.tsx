@@ -15,6 +15,7 @@ import { NotebookDrawer } from './components/NotebookDrawer';
 import { AudioPlayerBar } from './components/AudioPlayerBar';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { DEFAULT_SHIUR_ID, SHIURIM, getShiurById } from './data/shiurim';
+import { getPublicSiteBaseUrl } from './data/shiurim/mediaUrl';
 import { TranscriptEntry, parseTimeToSeconds } from './data/transcriptData';
 import shareMeta from './data/shareMeta.json';
 import { BookmarkItem, ShiurDefinition, StudyNote, StudyState } from './types';
@@ -305,8 +306,7 @@ export default function App() {
   // Update document title, browser/PWA theme-color, status bar, and social meta tags
   useEffect(() => {
     const isDark = prefs.theme === 'dark';
-    const publicOrigin = shareMeta.siteOrigin.replace(/\/$/, '');
-    const siteBaseUrl = `${publicOrigin}${import.meta.env.BASE_URL}`;
+    const siteBaseUrl = getPublicSiteBaseUrl();
 
     setMetaTag('meta[name="apple-mobile-web-app-status-bar-style"]', isDark ? 'black' : 'default');
 

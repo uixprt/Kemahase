@@ -3,6 +3,7 @@ import { ShiurDefinition } from '../../types';
 import { PINCHAS_5745_TRANSCRIPT } from './pinchas5745Transcript';
 import { PINCHAS_5745_SLIDES } from './pinchas5745Slides';
 import { PINCHAS_IMAGES, getPinchasSlideBackground } from './pinchas5745Backgrounds';
+import { getAudioUrl } from './mediaUrl';
 
 const PINCHAS_CHAPTERS: ChapterItem[] = [
   {
@@ -378,7 +379,7 @@ export const PINCHAS_5745_SHIUR: ShiurDefinition = {
   timeRangeLabel: '00:01 – 1:04:55',
   addedAt: '2026-12-31',
   addedDateLabel: '31.12.2026',
-  audioUrl: `${import.meta.env.BASE_URL}audio/pinchas-5745-tanchumim.mp3`,
+  audioUrl: getAudioUrl('pinchas-5745-tanchumim.mp3'),
   audioLabel: 'פנחס תשמ״ה — סוד התנחומים, קץ חי והמחשבה האחרת',
   themeKey: 'cypress',
   accentSwatch: '#14534E',

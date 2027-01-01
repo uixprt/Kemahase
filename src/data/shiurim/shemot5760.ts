@@ -3,6 +3,7 @@ import { ShiurDefinition } from '../../types';
 import { SHEMOT_5760_TRANSCRIPT } from './shemot5760Transcript';
 import { SHEMOT_5760_SLIDES } from './shemot5760Slides';
 import { SHEMOT_5760_IMAGES, getShemot5760SlideBackground } from './shemot5760Backgrounds';
+import { getAudioUrl } from './mediaUrl';
 
 const SHEMOT_5760_CHAPTERS: ChapterItem[] = [
   {
@@ -503,7 +504,7 @@ export const SHEMOT_5760_SHIUR: ShiurDefinition = {
   timeRangeLabel: '00:00 – 1:25:20',
   addedAt: '2026-12-31',
   addedDateLabel: '31.12.2026',
-  audioUrl: `${import.meta.env.BASE_URL}audio/shemot-5760-galut-hadibur.opus`,
+  audioUrl: getAudioUrl('shemot-5760-galut-hadibur.opus'),
   audioLabel: 'שמות תש״ס — גלות הדיבור, עבודה זרה ונבואת בלעם',
   themeKey: 'burgundy',
   accentSwatch: '#6D213C',

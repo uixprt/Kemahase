@@ -17,13 +17,17 @@ function escapeHtml(str: string): string {
 export default defineConfig(() => {
   const rawBase = process.env.VITE_BASE_PATH || '/';
   const basePath = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  const disablePwa = process.env.VITE_DISABLE_PWA === 'true';
 
   return {
     base: basePath,
     plugins: [
       react(),
       tailwindcss(),
-      VitePWA({
+      ...(disablePwa
+        ? []
+        : [
+            VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
           'favicon.ico',
@@ -105,7 +109,8 @@ export default defineConfig(() => {
           enabled: true,
           type: 'module',
         },
-      }),
+            }),
+          ]),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -128,7 +133,7 @@ export default defineConfig(() => {
         name: 'generate-shiur-share-pages',
         apply: 'build',
         closeBundle(error?: Error): void {
-          if (error) {
+          if (error || disablePwa) {
             return;
           }
           const distDir = path.resolve(__dirname, 'dist');
