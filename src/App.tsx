@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Component, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ArchivePage } from './components/ArchivePage';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
@@ -18,8 +18,116 @@ import { DEFAULT_SHIUR_ID, SHIURIM, getShiurById } from './data/shiurim';
 import { getPublicSiteBaseUrl } from './data/shiurim/mediaUrl';
 import { TranscriptEntry, parseTimeToSeconds } from './data/transcriptData';
 import shareMeta from './data/shareMeta.json';
-import { getNativeMediaPlugin } from './utils/nativeMedia';
+import {
+  clearNativeMedia,
+  isNativeMediaAvailable,
+  subscribeNativeMediaActions,
+  updateNativeMediaMetadata,
+  updateNativeMediaPlaybackState,
+} from './utils/nativeMedia';
+import { buildErrorShareText, formatError, reportError } from './utils/errorReporter';
 import { BookmarkItem, ShiurDefinition, StudyNote, StudyState } from './types';
+
+interface ErrorBoundaryProps {
+  onGoHome: () => void;
+  children: ReactNode;
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  errorMessage: string;
+  errorDetail: string;
+}
+
+class ShiurErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false, errorMessage: '', errorDetail: '' };
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    const formatted = formatError(error);
+    return {
+      hasError: true,
+      errorMessage: formatted.message,
+      errorDetail: formatted.detail || '',
+    };
+  }
+
+  componentDidCatch(error: Error, info: { componentStack?: string | null }): void {
+    const formatted = formatError(error);
+    const detail = [formatted.detail, info?.componentStack].filter(Boolean).join('\n');
+    this.setState({ errorMessage: formatted.message, errorDetail: detail });
+    reportError('React', formatted.message, detail || undefined);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      const shareText = buildErrorShareText({
+        id: 0,
+        source: 'React',
+        message: this.state.errorMessage || 'Unknown React error',
+        detail: this.state.errorDetail || undefined,
+        timestamp: new Date().toLocaleTimeString('he-IL', { hour12: false }),
+      });
+
+      const handleCopy = () => {
+        navigator.clipboard?.writeText(shareText).catch(() => {});
+      };
+
+      const handleShare = () => {
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+          navigator.share({ title: 'שגיאה בשיעור״ם', text: shareText }).catch(handleCopy);
+        } else {
+          handleCopy();
+        }
+      };
+
+      return (
+        <div
+          dir="rtl"
+          className="flex min-h-screen flex-col items-center justify-center bg-[#F8F6F1] px-6 py-10 text-center text-[#1C1917] dark:bg-[#111317] dark:text-[#EFEBE3]"
+        >
+          <h1 className="font-editorial text-2xl font-semibold">לא ניתן לטעון את תצוגת השיעור</h1>
+          <p className="mt-2 max-w-sm text-sm text-[#57534E] dark:text-[#A8A29E]">
+            אפשר להעתיק או לשתף את פרטי השגיאה כדי שנוכל לתקן אותה מיד.
+          </p>
+          <pre
+            dir="ltr"
+            className="mt-4 max-h-48 w-full max-w-lg overflow-auto whitespace-pre-wrap break-all border border-[#D9D2C4] bg-white p-3 text-left font-mono text-[11px] leading-snug text-[#7F1D1D] dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#FCA5A5]"
+          >
+            {this.state.errorMessage}
+            {this.state.errorDetail ? `\n\n${this.state.errorDetail}` : ''}
+          </pre>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleShare}
+              className="rounded-sm border border-[#B91C1C] bg-[#B91C1C] px-4 py-2 text-sm font-medium text-white"
+            >
+              שתף שגיאה
+            </button>
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="rounded-sm border border-[#D9D2C4] bg-white px-4 py-2 text-sm font-medium text-[#1C1917] dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#EFEBE3]"
+            >
+              העתק
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, errorMessage: '', errorDetail: '' });
+                this.props.onGoHome();
+              }}
+              className="rounded-sm border border-[#1C1917] bg-[#1C1917] px-4 py-2 text-sm font-medium text-[#F8F6F1] dark:border-[#EFEBE3] dark:bg-[#EFEBE3] dark:text-[#111317]"
+            >
+              חזור לדף הבית
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function setMetaTag(selector: string, content: string) {
   document.querySelector(selector)?.setAttribute('content', content);
@@ -396,17 +504,19 @@ export default function App() {
   const activeShiur = getShiurById(route.shiurId) ?? getShiurById(DEFAULT_SHIUR_ID) ?? SHIURIM[0];
 
   return (
-    <ShiurStudyView
-      key={activeShiur.id}
-      shiur={activeShiur}
-      theme={prefs.theme}
-      fontSize={prefs.fontSize}
-      onToggleTheme={handleToggleTheme}
-      onChangeFontSize={handleChangeFontSize}
-      onOpenArchive={handleOpenArchive}
-      initialJumpTime={pendingArchiveJumpTime}
-      onClearInitialJumpTime={() => setPendingArchiveJumpTime(null)}
-    />
+    <ShiurErrorBoundary key={`eb-${activeShiur.id}`} onGoHome={handleOpenArchive}>
+      <ShiurStudyView
+        key={activeShiur.id}
+        shiur={activeShiur}
+        theme={prefs.theme}
+        fontSize={prefs.fontSize}
+        onToggleTheme={handleToggleTheme}
+        onChangeFontSize={handleChangeFontSize}
+        onOpenArchive={handleOpenArchive}
+        initialJumpTime={pendingArchiveJumpTime}
+        onClearInitialJumpTime={() => setPendingArchiveJumpTime(null)}
+      />
+    </ShiurErrorBoundary>
   );
 }
 
@@ -804,54 +914,38 @@ function ShiurStudyView({
     const artworkUrl = new URL(shiur.heroImage, window.location.href).href;
     const album = shiur.subtitleMeta ? `שיעור״ם · ${shiur.subtitleMeta}` : 'שיעור״ם';
     const artist = 'הגאון ר׳ משה שפירא זצ״ל';
-    const nativeMedia = getNativeMediaPlugin();
 
-    if (nativeMedia) {
-      let listenerHandle: { remove: () => Promise<void> } | null = null;
-      let cancelled = false;
+    if (isNativeMediaAvailable()) {
+      const unsubscribe = subscribeNativeMediaActions((data) => {
+        if (data.action === 'play') {
+          mediaHandlersRef.current.play();
+        } else if (data.action === 'pause') {
+          mediaHandlersRef.current.pause();
+        } else if (data.action === 'seekbackward') {
+          mediaHandlersRef.current.seekBackward(data.seekOffset ?? 10);
+        } else if (data.action === 'seekforward') {
+          mediaHandlersRef.current.seekForward(data.seekOffset ?? 10);
+        } else if (
+          data.action === 'seekto' &&
+          typeof data.seekTime === 'number' &&
+          Number.isFinite(data.seekTime)
+        ) {
+          mediaHandlersRef.current.seekTo(data.seekTime);
+        }
+      });
 
-      nativeMedia
-        .addListener('mediaAction', (data) => {
-          if (data.action === 'play') {
-            mediaHandlersRef.current.play();
-          } else if (data.action === 'pause') {
-            mediaHandlersRef.current.pause();
-          } else if (data.action === 'seekbackward') {
-            mediaHandlersRef.current.seekBackward(data.seekOffset ?? 10);
-          } else if (data.action === 'seekforward') {
-            mediaHandlersRef.current.seekForward(data.seekOffset ?? 10);
-          } else if (
-            data.action === 'seekto' &&
-            typeof data.seekTime === 'number' &&
-            Number.isFinite(data.seekTime)
-          ) {
-            mediaHandlersRef.current.seekTo(data.seekTime);
-          }
-        })
-        .then((handle) => {
-          if (cancelled) {
-            handle.remove().catch(() => {});
-          } else {
-            listenerHandle = handle;
-          }
-        })
-        .catch(() => {});
-
-      nativeMedia
-        .updateMetadata({
-          title: shiur.title,
-          artist,
-          album,
-          artworkUrl,
-          durationMs: shiur.durationSeconds > 0 ? Math.round(shiur.durationSeconds * 1000) : 0,
-        })
-        .catch(() => {});
+      updateNativeMediaMetadata({
+        title: shiur.title,
+        artist,
+        album,
+        artworkUrl,
+        durationMs: shiur.durationSeconds > 0 ? Math.round(shiur.durationSeconds * 1000) : 0,
+      });
 
       return () => {
-        cancelled = true;
         nativeSyncRef.current.hasStartedOnce = false;
-        listenerHandle?.remove().catch(() => {});
-        nativeMedia.clear().catch(() => {});
+        unsubscribe();
+        clearNativeMedia();
       };
     }
 
@@ -917,8 +1011,7 @@ function ShiurStudyView({
     const clampedPos =
       effectiveDuration > 0 ? Math.max(0, Math.min(effectiveDuration, currentTime)) : Math.max(0, currentTime);
 
-    const nativeMedia = getNativeMediaPlugin();
-    if (nativeMedia) {
+    if (isNativeMediaAvailable()) {
       if (!isPlaying && !nativeSyncRef.current.hasStartedOnce) {
         return;
       }
@@ -945,14 +1038,12 @@ function ShiurStudyView({
         hasStartedOnce: true,
       };
 
-      nativeMedia
-        .updatePlaybackState({
-          isPlaying,
-          positionMs: Math.round(clampedPos * 1000),
-          durationMs: effectiveDuration > 0 ? Math.round(effectiveDuration * 1000) : 0,
-          playbackRate: effectiveRate,
-        })
-        .catch(() => {});
+      updateNativeMediaPlaybackState({
+        isPlaying,
+        positionMs: Math.round(clampedPos * 1000),
+        durationMs: effectiveDuration > 0 ? Math.round(effectiveDuration * 1000) : 0,
+        playbackRate: effectiveRate,
+      });
       return;
     }
 

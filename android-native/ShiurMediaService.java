@@ -146,6 +146,7 @@ public class ShiurMediaService extends Service {
                 ContextCompat.startForegroundService(context, intent);
             } catch (Exception e) {
                 Log.w(TAG, "Unable to start foreground media service", e);
+                ShiurMediaPlugin.dispatchNativeError("startForegroundService", e.getClass().getSimpleName() + ": " + e.getMessage(), Log.getStackTraceString(e));
             }
         }
     }
@@ -368,6 +369,7 @@ public class ShiurMediaService extends Service {
             }
         } catch (Exception e) {
             Log.w(TAG, "Failed to load artwork: " + artworkUrl, e);
+            ShiurMediaPlugin.dispatchNativeError("loadArtwork", e.getClass().getSimpleName() + ": " + e.getMessage(), artworkUrl);
             return null;
         }
     }
@@ -395,6 +397,7 @@ public class ShiurMediaService extends Service {
                 isInForeground = true;
             } catch (Exception e) {
                 Log.w(TAG, "startForeground failed; posting notification directly", e);
+                ShiurMediaPlugin.dispatchNativeError("startForeground", e.getClass().getSimpleName() + ": " + e.getMessage(), Log.getStackTraceString(e));
                 notifyManager(notification);
             }
         } else {

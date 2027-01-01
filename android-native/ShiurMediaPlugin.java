@@ -54,7 +54,31 @@ public class ShiurMediaPlugin extends Plugin {
         if (seekTime != null) {
             payload.put("seekTime", seekTime);
         }
-        plugin.notifyListeners("mediaAction", payload);
+        try {
+            if (plugin.getBridge() != null) {
+                plugin.getBridge().triggerWindowJSEvent("shiuramMediaAction", payload.toString());
+            }
+        } catch (Exception ignored) {
+            // Never crash the service if WebView is being destroyed
+        }
+    }
+
+    static void dispatchNativeError(String source, String message, String detail) {
+        ShiurMediaPlugin plugin = activePlugin.get();
+        if (plugin == null) return;
+        JSObject payload = new JSObject();
+        payload.put("source", source != null ? source : "ShiurMedia");
+        payload.put("message", message != null ? message : "Native Android error");
+        if (detail != null && !detail.isEmpty()) {
+            payload.put("detail", detail);
+        }
+        try {
+            if (plugin.getBridge() != null) {
+                plugin.getBridge().triggerWindowJSEvent("shiuramNativeError", payload.toString());
+            }
+        } catch (Exception ignored) {
+            // ignore
+        }
     }
 
     @PluginMethod
