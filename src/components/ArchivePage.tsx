@@ -13,10 +13,11 @@ import {
 } from 'lucide-react';
 import {
   SHIURIM,
-  getAllChumashim,
   getAllSourceTags,
   getAllTopics,
   getAllYears,
+  getParashaGroups,
+  getShiurParashiyot,
 } from '../data/shiurim';
 import { ShiurDefinition } from '../types';
 import { BrandMark } from './BrandMark';
@@ -48,7 +49,7 @@ export function ArchivePage({
   completedByShiur,
 }: ArchivePageProps) {
   const [query, setQuery] = useState('');
-  const [selectedChumash, setSelectedChumash] = useState<string>('all');
+  const [selectedParasha, setSelectedParasha] = useState<string>('all');
   const [selectedYear, setSelectedYear] = useState<string>('all');
   const [selectedTopic, setSelectedTopic] = useState<string>('all');
   const [selectedSource, setSelectedSource] = useState<string>('all');
@@ -83,7 +84,7 @@ export function ArchivePage({
     el.scrollBy({ left: direction === 'next' ? -step : step, behavior: 'smooth' });
   };
 
-  const chumashim = useMemo(() => getAllChumashim(), []);
+  const parashaGroups = useMemo(() => getParashaGroups(), []);
   const years = useMemo(() => getAllYears(), []);
   const topics = useMemo(() => getAllTopics(), []);
   const sourceTags = useMemo(() => getAllSourceTags(), []);
@@ -99,14 +100,14 @@ export function ArchivePage({
 
   const hasActiveFilters =
     query.trim() !== '' ||
-    selectedChumash !== 'all' ||
+    selectedParasha !== 'all' ||
     selectedYear !== 'all' ||
     selectedTopic !== 'all' ||
     selectedSource !== 'all';
 
   const clearAllFilters = () => {
     setQuery('');
-    setSelectedChumash('all');
+    setSelectedParasha('all');
     setSelectedYear('all');
     setSelectedTopic('all');
     setSelectedSource('all');
@@ -117,7 +118,7 @@ export function ArchivePage({
 
     const filtered: SearchResult[] = [];
     for (const shiur of SHIURIM) {
-      if (selectedChumash !== 'all' && shiur.taxonomy.chumash !== selectedChumash) continue;
+      if (selectedParasha !== 'all' && !getShiurParashiyot(shiur).includes(selectedParasha)) continue;
       if (selectedYear !== 'all' && shiur.taxonomy.year !== selectedYear) continue;
       if (selectedTopic !== 'all' && !shiur.taxonomy.topics.includes(selectedTopic)) continue;
       if (selectedSource !== 'all' && !shiur.taxonomy.sources.includes(selectedSource)) continue;
@@ -182,7 +183,7 @@ export function ArchivePage({
     });
 
     return filtered;
-  }, [query, selectedChumash, selectedYear, selectedTopic, selectedSource, sortMode]);
+  }, [query, selectedParasha, selectedYear, selectedTopic, selectedSource, sortMode]);
 
   return (
     <div
@@ -254,7 +255,7 @@ export function ArchivePage({
           <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
             <p className="max-w-2xl text-base leading-[1.8] text-[#44403C] sm:text-lg dark:text-[#CFCBC2]">
               ארכיון מתעדכן לשיעורי הגאון ר׳ משה שפירא זצ״ל. עם תמלילים ומצגות מסונכרות לקבצי השמע —
-              חיפוש חופשי בתוך כל התמלילים, סינון לפי חומש, שנה, נושא ומקורות.
+              חיפוש חופשי בתוך כל התמלילים, סינון לפי פרשה, שנה, נושא ומקורות.
             </p>
 
             <div className="grid shrink-0 grid-cols-3 gap-6 border-t border-[#D9D2C4] pt-4 sm:gap-8 lg:border-t-0 lg:pt-0 dark:border-[#2A2E37]">
@@ -358,12 +359,16 @@ export function ArchivePage({
                 aria-hidden="true"
               />
               <input
-                type="search"
+                type="text"
+                inputMode="search"
+                enterKeyHint="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="חיפוש לפי כותרת, פרשה, נושא, מקור או ביטוי בתוך התמלילים..."
                 aria-label="חיפוש חופשי בארכיון השיעורים"
-                className="h-11 w-full rounded-sm border border-[#D9D2C4] bg-white pr-10 pl-9 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[var(--accent-fill)] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
+                className={`h-11 w-full rounded-sm border border-[#D9D2C4] bg-white pr-10 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[var(--accent-fill)] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8] ${
+                  query ? 'pl-9' : 'pl-3'
+                }`}
               />
               {query && (
                 <button
@@ -379,12 +384,18 @@ export function ArchivePage({
 
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:shrink-0">
               <CustomSelect
-                value={selectedChumash}
-                onChange={setSelectedChumash}
-                ariaLabel="סינון לפי חומש"
+                value={selectedParasha}
+                onChange={setSelectedParasha}
+                ariaLabel="סינון לפי פרשה"
                 options={[
-                  { value: 'all', label: 'כל החומשים' },
-                  ...chumashim.map((c) => ({ value: c, label: `חומש ${c}` })),
+                  { value: 'all', label: 'כל הפרשות' },
+                  ...parashaGroups.flatMap((group) =>
+                    group.parashiyot.map((parasha) => ({
+                      value: parasha,
+                      label: parasha,
+                      group: `חומש ${group.chumash}`,
+                    }))
+                  ),
                 ]}
               />
 

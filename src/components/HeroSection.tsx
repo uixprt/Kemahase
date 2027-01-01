@@ -174,10 +174,6 @@ export function HeroSection({
                 </div>
               )}
             </div>
-            <figcaption className="mt-2.5 flex items-center justify-between text-xs text-[#57534E] dark:text-[#A8A29E]">
-              <span>{shiur.heroCaption}</span>
-              <span className="font-mono tabular-nums" dir="ltr">{shiur.timeRangeLabel}</span>
-            </figcaption>
           </figure>
         </div>
 

@@ -20,6 +20,8 @@ import { createPortal } from 'react-dom';
 export interface CustomSelectOption {
   value: string;
   label: string;
+  /** Optional non-selectable group heading shown above consecutive options sharing this label */
+  group?: string;
 }
 
 interface CustomSelectProps {
@@ -303,39 +305,80 @@ export function CustomSelect({
             }}
             className="z-[1100] overflow-y-auto overscroll-contain rounded-sm border border-[#D9D2C4] bg-[#FCFBF8] p-1 text-[#1C1917] shadow-[0_10px_30px_rgba(28,25,23,0.14)] outline-none dark:border-[#2E3442] dark:bg-[#181C23] dark:text-[#F4F0E8] dark:shadow-[0_12px_34px_rgba(0,0,0,0.55)]"
           >
-            {options.map((opt, idx) => {
-              const isSelected = idx === selectedIndex;
-              const isActive = idx === activeIndex;
-              return (
-                <button
-                  key={opt.value}
-                  ref={(el) => {
-                    optionRefs.current[idx] = el;
-                  }}
-                  id={`${listboxId}-opt-${idx}`}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  onMouseEnter={() => setActiveIndex(idx)}
-                  onClick={() => selectIndex(idx)}
-                  className={`flex min-h-[36px] w-full cursor-pointer items-center justify-between gap-3 rounded-xs px-2.5 py-1.5 text-right text-xs transition-colors ${
-                    isSelected
-                      ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent-text)]'
-                      : isActive
-                        ? 'bg-[#EFECE4] text-[#1C1917] dark:bg-[#232833] dark:text-[#F4F0E8]'
-                        : 'text-[#44403C] hover:bg-[#EFECE4] dark:text-[#CFCBC2] dark:hover:bg-[#232833]'
-                  }`}
-                >
-                  <span className="truncate">{opt.label}</span>
-                  {isSelected && (
-                    <Check
-                      aria-hidden="true"
-                      className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]"
-                    />
-                  )}
-                </button>
-              );
-            })}
+            {(() => {
+              const sections: Array<{ group?: string; items: Array<{ opt: CustomSelectOption; idx: number }> }> = [];
+              options.forEach((opt, idx) => {
+                const last = sections[sections.length - 1];
+                if (last && last.group === opt.group) {
+                  last.items.push({ opt, idx });
+                } else {
+                  sections.push({ group: opt.group, items: [{ opt, idx }] });
+                }
+              });
+
+              return sections.map((section, sIdx) => {
+                const headerId = section.group ? `${listboxId}-grp-${sIdx}` : undefined;
+                const optionButtons = section.items.map(({ opt, idx }) => {
+                  const isSelected = idx === selectedIndex;
+                  const isActive = idx === activeIndex;
+                  return (
+                    <button
+                      key={opt.value}
+                      ref={(el) => {
+                        optionRefs.current[idx] = el;
+                      }}
+                      id={`${listboxId}-opt-${idx}`}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onMouseEnter={() => setActiveIndex(idx)}
+                      onClick={() => selectIndex(idx)}
+                      className={`flex min-h-[36px] w-full cursor-pointer items-center justify-between gap-3 rounded-xs px-2.5 py-1.5 text-right text-xs transition-colors ${
+                        isSelected
+                          ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent-text)]'
+                          : isActive
+                            ? 'bg-[#EFECE4] text-[#1C1917] dark:bg-[#232833] dark:text-[#F4F0E8]'
+                            : 'text-[#44403C] hover:bg-[#EFECE4] dark:text-[#CFCBC2] dark:hover:bg-[#232833]'
+                      }`}
+                    >
+                      <span className="truncate">{opt.label}</span>
+                      {isSelected && (
+                        <Check
+                          aria-hidden="true"
+                          className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]"
+                        />
+                      )}
+                    </button>
+                  );
+                });
+
+                if (!section.group) {
+                  return <div key={`ungrouped-${sIdx}`}>{optionButtons}</div>;
+                }
+
+                return (
+                  <div
+                    key={`group-${section.group}-${sIdx}`}
+                    role="group"
+                    aria-labelledby={headerId}
+                    className={
+                      sIdx > 0
+                        ? 'mt-1 border-t border-[#E5DFD3] pt-1 dark:border-[#262B35]'
+                        : ''
+                    }
+                  >
+                    <div
+                      id={headerId}
+                      role="presentation"
+                      className="select-none px-2.5 pt-1.5 pb-1 text-right text-[11px] font-semibold tracking-wide text-[#78716C] dark:text-[#8E95A2]"
+                    >
+                      {section.group}
+                    </div>
+                    {optionButtons}
+                  </div>
+                );
+              });
+            })()}
           </div>,
           document.body
         )}

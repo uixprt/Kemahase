@@ -287,11 +287,15 @@ export function TranscriptSection({
                   />
                   <input
                     type="text"
+                    inputMode="search"
+                    enterKeyHint="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="חיפוש מילה או ביטוי בתמליל..."
                     aria-label="חיפוש בתמליל השיעור"
-                    className="h-10 w-full rounded-sm border border-[#D9D2C4] bg-white pr-9 pl-8 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[var(--accent-fill)] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8]"
+                    className={`h-10 w-full rounded-sm border border-[#D9D2C4] bg-white pr-9 text-sm text-[#1C1917] placeholder:text-[#78716C] focus:border-[var(--accent-fill)] focus:outline-none dark:border-[#2A2E37] dark:bg-[#181C23] dark:text-[#F4F0E8] ${
+                      searchQuery ? 'pl-8' : 'pl-3'
+                    }`}
                   />
                   {searchQuery && (
                     <button
