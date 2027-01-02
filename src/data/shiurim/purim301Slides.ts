@@ -17,7 +17,7 @@ const RAW_PURIM_301_SLIDES: Omit<ShiurSlide, 'seconds'>[] = [
     id: 2,
     number: '02',
     time: '01:48',
-    endTime: '02:19',
+    endTime: '02:18',
     kicker: 'פתיחת השיעור',
     title: 'הוויכוח המוזר ביותר בעולם',
     layout: 'verse',
@@ -31,7 +31,7 @@ const RAW_PURIM_301_SLIDES: Omit<ShiurSlide, 'seconds'>[] = [
   {
     id: 3,
     number: '03',
-    time: '02:19',
+    time: '02:18',
     endTime: '04:15',
     kicker: 'סדר פרשת וירא',
     title: 'שלושה צחוקים בלידת יצחק — וסמיכות „מצחק”',
