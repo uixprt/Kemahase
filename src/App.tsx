@@ -297,9 +297,27 @@ function writeShiurSession(shiurId: string, session: SavedSession): void {
   }
 }
 
+function parseRouteFromSharePath(catalog: ShiurDefinition[] = SHIURIM): AppRoute | null {
+  const match = window.location.pathname.match(/^(.*)\/share\/([^/]+)\/?$/);
+  if (!match) return null;
+  let id: string;
+  try {
+    id = decodeURIComponent(match[2]);
+  } catch {
+    return null;
+  }
+  if (!catalog.some((s) => s.id === id)) return null;
+  return { kind: 'shiur', shiurId: id };
+}
+
 function parseRouteFromHash(catalog: ShiurDefinition[] = SHIURIM): AppRoute | null {
   const hash = window.location.hash.replace(/^#/, '').trim();
-  if (!hash || hash === 'home' || hash === 'archive') {
+  if (!hash) {
+    const fromSharePath = parseRouteFromSharePath(catalog);
+    if (fromSharePath) return fromSharePath;
+    return { kind: 'archive' };
+  }
+  if (hash === 'home' || hash === 'archive') {
     return { kind: 'archive' };
   }
   if (hash.startsWith('shiur/')) {
@@ -452,6 +470,19 @@ export default function App() {
     }
   }, [prefs.theme]);
 
+  // Normalize /share/<id>/ URLs back to the base #shiur/<id> URL if an older SW served index.html there
+  useEffect(() => {
+    if (route.kind !== 'shiur') return;
+    const match = window.location.pathname.match(/^(.*)\/share\/([^/]+)\/?$/);
+    if (!match) return;
+    const basePrefix = match[1] ? `${match[1]}/` : '/';
+    window.history.replaceState(
+      null,
+      '',
+      `${basePrefix}#shiur/${encodeURIComponent(route.shiurId)}`
+    );
+  }, [route]);
+
   // Remember the last studied shiur for the homepage "המשך לשיעור האחרון" action
   useEffect(() => {
     if (route.kind !== 'shiur') return;
@@ -463,7 +494,7 @@ export default function App() {
     setLastShiurId(route.shiurId);
   }, [route]);
 
-  // Listen for browser back/forward navigation (including returning to bare /)
+  // Listen for browser back/forward navigation and native Android deep links
   useEffect(() => {
     const syncFromLocation = () => {
       const next = parseRouteFromHash(catalog);
@@ -475,11 +506,36 @@ export default function App() {
       }
       setRoute(next);
     };
+    const handleNativeDeepLink = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ hash?: string }>).detail;
+      const incoming = typeof detail?.hash === 'string' ? detail.hash.replace(/^#/, '').trim() : '';
+      if (!incoming || incoming === 'home' || incoming === 'archive') {
+        setRoute({ kind: 'archive' });
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        return;
+      }
+      if (incoming.startsWith('shiur/')) {
+        let id = '';
+        try {
+          id = decodeURIComponent(incoming.slice('shiur/'.length).split('?')[0]);
+        } catch {
+          return;
+        }
+        if (catalog.some((s) => s.id === id)) {
+          setPendingArchiveJumpTime(null);
+          setRoute({ kind: 'shiur', shiurId: id });
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+      }
+    };
+    (window as Window & { __SHIURAM_READY__?: boolean }).__SHIURAM_READY__ = true;
     window.addEventListener('hashchange', syncFromLocation);
     window.addEventListener('popstate', syncFromLocation);
+    window.addEventListener('shiuram:deeplink', handleNativeDeepLink);
     return () => {
       window.removeEventListener('hashchange', syncFromLocation);
       window.removeEventListener('popstate', syncFromLocation);
+      window.removeEventListener('shiuram:deeplink', handleNativeDeepLink);
     };
   }, [route.kind, catalog]);
 

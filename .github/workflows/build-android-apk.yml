@@ -215,6 +215,23 @@ jobs:
                   1,
               )
 
+          if 'android:host="uixprt.github.io"' not in manifest:
+              app_link_filter = (
+                  '            <intent-filter android:autoVerify="true">\n'
+                  '                <action android:name="android.intent.action.VIEW" />\n'
+                  '                <category android:name="android.intent.category.DEFAULT" />\n'
+                  '                <category android:name="android.intent.category.BROWSABLE" />\n'
+                  '                <data android:scheme="https" android:host="uixprt.github.io" android:pathPrefix="/Kemahase" />\n'
+                  '            </intent-filter>\n'
+              )
+              manifest, count = re.subn(
+                  r"(\s*</activity>)",
+                  "\n" + app_link_filter + r"\1",
+                  manifest,
+                  count=1,
+              )
+              assert count == 1, "Could not locate MainActivity closing tag in AndroidManifest.xml"
+
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(manifest)
 

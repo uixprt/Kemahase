@@ -82,6 +82,7 @@ export default defineConfig(() => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,jpg}'],
           globIgnores: ['**/audio/**', '**/assets/aistudio/**', '**/src/assets/**', '**/share/**', '**/feed/**'],
+          navigateFallbackDenylist: [/\/share(\/|$)/, /\/feed(\/|$)/, /\/audio(\/|$)/, /\/og(\/|$)/],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
             {
@@ -166,6 +167,7 @@ export default defineConfig(() => {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>${safeTitle}</title>
     <meta name="description" content="${safeDesc}" />
+    <link rel="canonical" href="${pageUrl}" />
     <meta property="og:site_name" content="${escapeHtml(shareMeta.siteName)}" />
     <meta property="og:locale" content="he_IL" />
     <meta property="og:type" content="article" />
@@ -173,6 +175,7 @@ export default defineConfig(() => {
     <meta property="og:title" content="${safeTitle}" />
     <meta property="og:description" content="${safeDesc}" />
     <meta property="og:image" content="${imageUrl}" />
+    <meta property="og:image:secure_url" content="${imageUrl}" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -180,7 +183,6 @@ export default defineConfig(() => {
     <meta name="twitter:description" content="${safeDesc}" />
     <meta name="twitter:image" content="${imageUrl}" />
     <meta name="theme-color" content="${item.themeColorLight}" />
-    <meta http-equiv="refresh" content="0;url=${targetHash}" />
     <script>location.replace(${JSON.stringify(targetHash)});</script>
   </head>
   <body style="font-family:system-ui,sans-serif;background:#F8F6F1;color:#1C1917;padding:2rem;text-align:center;">
