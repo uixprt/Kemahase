@@ -1,8 +1,10 @@
-import { ArrowRight, Play, Printer, Type } from 'lucide-react';
-import { Fragment, useMemo } from 'react';
+import { ArrowRight, Loader2, Play, Printer, Type, X } from 'lucide-react';
+import { Fragment, useMemo, useState } from 'react';
 import { ShiurArticle } from '../data/articles/types';
 import { TranscriptEntry, parseTimeToSeconds } from '../data/transcriptData';
 import { ShiurDefinition, StudyState } from '../types';
+import { exportArticlePdf } from '../utils/articlePdf';
+import { getShiurThemeColor } from '../utils/shiurTheme';
 
 interface ArticleViewProps {
   shiur: ShiurDefinition;
@@ -100,13 +102,22 @@ export function ArticleView({
     [shiur.transcript, activeEntryId]
   );
 
-  const handlePrintPdf = () => {
-    const prevTitle = document.title;
-    document.title = `${article.title} — ${article.speaker}`;
-    window.print();
-    window.setTimeout(() => {
-      document.title = prevTitle;
-    }, 300);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
+
+  const handlePrintPdf = async () => {
+    if (isExportingPdf) return;
+    setPdfNotice(null);
+    setIsExportingPdf(true);
+    try {
+      const accentColor = getShiurThemeColor(shiur, false);
+      const result = await exportArticlePdf(article, shiur, accentColor);
+      if (!result.ok) {
+        setPdfNotice(result.message);
+      }
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   const sizeIdx = FONT_SIZE_ORDER.indexOf(fontSize);
@@ -160,14 +171,36 @@ export function ArticleView({
 
             <button
               type="button"
-              onClick={handlePrintPdf}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-sm bg-[var(--accent-primary)] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)]"
+              onClick={() => void handlePrintPdf()}
+              disabled={isExportingPdf}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-sm bg-[var(--accent-primary)] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-wait disabled:opacity-75"
             >
-              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>הדפסה / שמירה כ־PDF</span>
+              {isExportingPdf ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{isExportingPdf ? 'מכין PDF…' : 'הדפסה / שמירה כ־PDF'}</span>
             </button>
           </div>
         </div>
+        {pdfNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mx-auto flex max-w-4xl items-start justify-between gap-3 border-t border-[#D9D2C4]/70 px-6 py-2.5 text-xs leading-relaxed text-[#7C2D12] dark:border-[#2A2E37] dark:text-[#FDBA74]"
+          >
+            <span>{pdfNotice}</span>
+            <button
+              type="button"
+              onClick={() => setPdfNotice(null)}
+              aria-label="סגור הודעה"
+              className="shrink-0 cursor-pointer p-0.5 text-[#78716C] hover:text-[#1C1917] dark:text-[#9CA3AF] dark:hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Book-ready edited article body (extra bottom padding clears the 5-line transcript + player bar) */}

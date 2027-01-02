@@ -112,11 +112,13 @@ jobs:
             echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           fi
 
-      - name: Apply app name, RTL support, native media service, icons, and splash
+      - name: Apply app name, RTL support, native media & PDF plugins, icons, and splash
         run: |
           python3 -c "import PIL" 2>/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil)
           mkdir -p android/app/src/main/java/io/github/uixprt/kemahase
           cp android-native/*.java android/app/src/main/java/io/github/uixprt/kemahase/
+          test -f android/app/src/main/java/io/github/uixprt/kemahase/ShiurPdfPlugin.java
+          grep -q "registerPlugin(ShiurPdfPlugin.class)" android/app/src/main/java/io/github/uixprt/kemahase/MainActivity.java
           mkdir -p android/app/src/main/res/drawable
           cp android-native/res/drawable/*.xml android/app/src/main/res/drawable/
           python3 - <<'PY'
@@ -179,6 +181,12 @@ jobs:
               manifest = manifest.replace(
                   "<application",
                   '<application android:supportsRtl="true"',
+                  1,
+              )
+          if 'android:hardwareAccelerated=' not in manifest:
+              manifest = manifest.replace(
+                  "<application",
+                  '<application android:hardwareAccelerated="true"',
                   1,
               )
           if 'android:label=' in manifest:

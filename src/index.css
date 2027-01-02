@@ -242,10 +242,14 @@ mark.shiur-mark {
 }
 
 @media print {
+  :root,
   html,
   body {
+    color-scheme: light !important;
     background: #ffffff !important;
     color: #000000 !important;
+    overflow: visible !important;
+    height: auto !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
