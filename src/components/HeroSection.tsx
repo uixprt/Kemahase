@@ -1,4 +1,4 @@
-import { ArrowDownLeft, Check, LayoutGrid, Maximize2, Presentation, Share2 } from 'lucide-react';
+import { ArrowDownLeft, Check, FileText, LayoutGrid, Maximize2, Presentation, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import shareMeta from '../data/shareMeta.json';
 import { getPublicSiteBaseUrl } from '../data/shiurim/mediaUrl';
@@ -11,6 +11,7 @@ interface HeroSectionProps {
   onOpenSlides: () => void;
   onOpenSlidesFullscreen: () => void;
   onOpenSlidesOverview: () => void;
+  onOpenArticle?: () => void;
 }
 
 export function HeroSection({
@@ -20,6 +21,7 @@ export function HeroSection({
   onOpenSlides,
   onOpenSlidesFullscreen,
   onOpenSlidesOverview,
+  onOpenArticle,
 }: HeroSectionProps) {
   const [imgError, setImgError] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
@@ -132,6 +134,17 @@ export function HeroSection({
               >
                 מעבר לתמליל המלא
               </button>
+              {onOpenArticle && (
+                <button
+                  type="button"
+                  onClick={onOpenArticle}
+                  title="פתיחת מאמר ערוך ומנוקד להדפסה ושמירה כ־PDF"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 whitespace-nowrap px-2 py-2.5 text-sm font-medium text-[#57534E] transition-colors hover:text-[var(--accent-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fill)] dark:text-[#CFCBC2]"
+                >
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                  <span>מאמר ערוך · PDF</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleShareShiur}

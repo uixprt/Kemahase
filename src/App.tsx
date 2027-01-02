@@ -13,7 +13,9 @@ import { SourcesSection } from './components/SourcesSection';
 import { TranscriptSection, TranscriptViewMode } from './components/TranscriptSection';
 import { NotebookDrawer } from './components/NotebookDrawer';
 import { AudioPlayerBar } from './components/AudioPlayerBar';
+import { ArticleView } from './components/ArticleView';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { getShiurArticle, hasShiurArticle } from './data/articles';
 import { DEFAULT_SHIUR_ID, SHIURIM, getShiurById } from './data/shiurim';
 import { getPublicSiteBaseUrl } from './data/shiurim/mediaUrl';
 import { TranscriptEntry, parseTimeToSeconds } from './data/transcriptData';
@@ -145,7 +147,7 @@ const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.25];
 
 const IN_SHIUR_ANCHORS = new Set(['top', 'chapters', 'polarities', 'sources', 'transcript']);
 
-type AppRoute = { kind: 'archive' } | { kind: 'shiur'; shiurId: string };
+type AppRoute = { kind: 'archive' } | { kind: 'shiur'; shiurId: string; subview?: 'article' };
 
 interface GlobalPrefs {
   theme: 'light' | 'dark';
@@ -321,8 +323,20 @@ function parseRouteFromHash(catalog: ShiurDefinition[] = SHIURIM): AppRoute | nu
     return { kind: 'archive' };
   }
   if (hash.startsWith('shiur/')) {
-    const id = decodeURIComponent(hash.slice('shiur/'.length).split('?')[0]);
-    if (catalog.some((s) => s.id === id)) return { kind: 'shiur', shiurId: id };
+    const rawRest = hash.slice('shiur/'.length).split('?')[0];
+    const [rawId, sub] = rawRest.split('/');
+    let id = '';
+    try {
+      id = decodeURIComponent(rawId);
+    } catch {
+      return null;
+    }
+    if (catalog.some((s) => s.id === id)) {
+      if (sub === 'article') {
+        return { kind: 'shiur', shiurId: id, subview: 'article' };
+      }
+      return { kind: 'shiur', shiurId: id };
+    }
   }
   if (IN_SHIUR_ANCHORS.has(hash)) {
     return { kind: 'shiur', shiurId: getLastShiurId(catalog) };
@@ -499,9 +513,12 @@ export default function App() {
     const syncFromLocation = () => {
       const next = parseRouteFromHash(catalog);
       if (!next) return;
-      // Preserve in-shiur anchor scrolling without resetting
       const rawHash = window.location.hash.replace(/^#/, '');
-      if (IN_SHIUR_ANCHORS.has(rawHash) && route.kind === 'shiur') {
+      if (IN_SHIUR_ANCHORS.has(rawHash) && route.kind === 'shiur' && !route.subview) {
+        return;
+      }
+      // Keep in-article table-of-contents hash anchors without leaving article sub-page
+      if (route.kind === 'shiur' && route.subview === 'article' && rawHash.startsWith('art-')) {
         return;
       }
       setRoute(next);
@@ -515,15 +532,20 @@ export default function App() {
         return;
       }
       if (incoming.startsWith('shiur/')) {
+        const [rawId, sub] = incoming.slice('shiur/'.length).split('?')[0].split('/');
         let id = '';
         try {
-          id = decodeURIComponent(incoming.slice('shiur/'.length).split('?')[0]);
+          id = decodeURIComponent(rawId);
         } catch {
           return;
         }
         if (catalog.some((s) => s.id === id)) {
           setPendingArchiveJumpTime(null);
-          setRoute({ kind: 'shiur', shiurId: id });
+          setRoute(
+            sub === 'article'
+              ? { kind: 'shiur', shiurId: id, subview: 'article' }
+              : { kind: 'shiur', shiurId: id }
+          );
           window.scrollTo({ top: 0, behavior: 'auto' });
         }
       }
@@ -537,7 +559,7 @@ export default function App() {
       window.removeEventListener('popstate', syncFromLocation);
       window.removeEventListener('shiuram:deeplink', handleNativeDeepLink);
     };
-  }, [route.kind, catalog]);
+  }, [route, catalog]);
 
   // Update document title, browser/PWA theme-color, status bar, and social meta tags
   useEffect(() => {
@@ -618,6 +640,24 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
+  const handleOpenArticle = useCallback((shiurId: string) => {
+    setRoute({ kind: 'shiur', shiurId, subview: 'article' });
+    window.location.hash = `#shiur/${encodeURIComponent(shiurId)}/article`;
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const handleBackToStudy = useCallback((shiurId: string, anchor?: string) => {
+    setRoute({ kind: 'shiur', shiurId });
+    window.location.hash = `#shiur/${encodeURIComponent(shiurId)}`;
+    if (anchor) {
+      window.setTimeout(() => {
+        document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
   if (route.kind === 'archive') {
     return (
       <ArchivePage
@@ -644,11 +684,14 @@ export default function App() {
       <ShiurStudyView
         key={activeShiur.id}
         shiur={activeShiur}
+        subview={route.subview}
         theme={prefs.theme}
         fontSize={prefs.fontSize}
         onToggleTheme={handleToggleTheme}
         onChangeFontSize={handleChangeFontSize}
         onOpenArchive={handleOpenArchive}
+        onOpenArticle={() => handleOpenArticle(activeShiur.id)}
+        onBackToStudy={(anchor) => handleBackToStudy(activeShiur.id, anchor)}
         initialJumpTime={pendingArchiveJumpTime}
         onClearInitialJumpTime={() => setPendingArchiveJumpTime(null)}
       />
@@ -658,22 +701,28 @@ export default function App() {
 
 interface ShiurStudyViewProps {
   shiur: ShiurDefinition;
+  subview?: 'article';
   theme: 'light' | 'dark';
   fontSize: StudyState['fontSize'];
   onToggleTheme: () => void;
   onChangeFontSize: (size: StudyState['fontSize']) => void;
   onOpenArchive: () => void;
+  onOpenArticle: () => void;
+  onBackToStudy: (anchor?: string) => void;
   initialJumpTime: string | null;
   onClearInitialJumpTime: () => void;
 }
 
 function ShiurStudyView({
   shiur,
+  subview,
   theme,
   fontSize,
   onToggleTheme,
   onChangeFontSize,
   onOpenArchive,
+  onOpenArticle,
+  onBackToStudy,
   initialJumpTime,
   onClearInitialJumpTime,
 }: ShiurStudyViewProps) {
@@ -1212,8 +1261,17 @@ function ShiurStudyView({
     [hasAudio, shiur.transcript, currentTime, isPlaying, audioRefEl, seekAndPlay]
   );
 
+  const article = getShiurArticle(shiur.id);
+  const isArticleView = subview === 'article' && Boolean(article);
+
   const handleJumpToTime = useCallback(
     (time: string) => {
+      if (isArticleView) {
+        if (hasAudio) {
+          seekAndPlay(parseTimeToSeconds(time));
+        }
+        return;
+      }
       setTargetTime(time);
       const section = document.getElementById('transcript');
       if (section && !section.contains(document.activeElement)) {
@@ -1223,25 +1281,36 @@ function ShiurStudyView({
         seekAndPlay(parseTimeToSeconds(time));
       }
     },
-    [hasAudio, seekAndPlay]
+    [isArticleView, hasAudio, seekAndPlay]
   );
 
   const handleOpenSlides = useCallback(() => {
     setSlideLaunchRequest(null);
     setTranscriptViewMode('slides');
+    if (isArticleView) {
+      onBackToStudy('transcript');
+      return;
+    }
     document.getElementById('transcript')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, []);
+  }, [isArticleView, onBackToStudy]);
 
   const handleOpenSlidesFullscreen = useCallback(() => {
     setTranscriptViewMode('slides');
     setSlideLaunchRequest({ mode: 'fullscreen', id: Date.now() });
-  }, []);
+    if (isArticleView) {
+      onBackToStudy('transcript');
+    }
+  }, [isArticleView, onBackToStudy]);
 
   const handleOpenSlidesOverview = useCallback(() => {
     setTranscriptViewMode('slides');
     setSlideLaunchRequest({ mode: 'overview', id: Date.now() });
+    if (isArticleView) {
+      onBackToStudy('transcript');
+      return;
+    }
     document.getElementById('transcript')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, []);
+  }, [isArticleView, onBackToStudy]);
 
   const handleClearSlideLaunchRequest = useCallback(() => {
     setSlideLaunchRequest(null);
@@ -1271,7 +1340,7 @@ function ShiurStudyView({
   return (
     <div
       data-shiur-theme={getShiurThemeAttr(shiur)}
-      className="min-h-screen bg-[#F8F6F1] pb-[calc(64px+env(safe-area-inset-bottom))] text-[#1C1917] transition-colors dark:bg-[#111317] dark:text-[#EFEBE3]"
+      className="min-h-screen bg-[#F8F6F1] pb-[calc(64px+env(safe-area-inset-bottom))] text-[#1C1917] transition-colors dark:bg-[#111317] dark:text-[#EFEBE3] print:min-h-0 print:bg-white print:pb-0 print:text-black"
     >
       <Header
         notebookCount={notebookCount}
@@ -1282,70 +1351,90 @@ function ShiurStudyView({
         onOpenSlides={handleOpenSlides}
         onOpenSlidesFullscreen={handleOpenSlidesFullscreen}
         onOpenSlidesOverview={handleOpenSlidesOverview}
+        isArticleView={isArticleView}
+        onNavigateAnchor={(anchor) => onBackToStudy(anchor)}
       />
 
       <main>
-        <HeroSection
-          shiur={shiur}
-          completedCount={state.completedChapters.length}
-          onJumpToTranscript={() => {
-            document.getElementById('transcript')?.scrollIntoView({ behavior: 'smooth' });
-          }}
-          onOpenSlides={handleOpenSlides}
-          onOpenSlidesFullscreen={handleOpenSlidesFullscreen}
-          onOpenSlidesOverview={handleOpenSlidesOverview}
-        />
+        {isArticleView && article ? (
+          <ArticleView
+            shiur={shiur}
+            article={article}
+            fontSize={fontSize}
+            hasAudio={hasAudio}
+            isPlaying={isPlaying}
+            currentTime={currentTime}
+            activeEntryId={activeEntryId}
+            onChangeFontSize={onChangeFontSize}
+            onBackToStudy={() => onBackToStudy()}
+            onPlaySeconds={seekAndPlay}
+          />
+        ) : (
+          <>
+            <HeroSection
+              shiur={shiur}
+              completedCount={state.completedChapters.length}
+              onJumpToTranscript={() => {
+                document.getElementById('transcript')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              onOpenSlides={handleOpenSlides}
+              onOpenSlidesFullscreen={handleOpenSlidesFullscreen}
+              onOpenSlidesOverview={handleOpenSlidesOverview}
+              onOpenArticle={hasShiurArticle(shiur.id) ? onOpenArticle : undefined}
+            />
 
-        <PolaritiesSection shiur={shiur} onJumpToTime={handleJumpToTime} />
+            <PolaritiesSection shiur={shiur} onJumpToTime={handleJumpToTime} />
 
-        <ChaptersSection
-          shiur={shiur}
-          completedChapters={state.completedChapters}
-          activeChapterId={activeChapterId}
-          onSelectChapter={setActiveChapterId}
-          onToggleComplete={handleToggleChapterComplete}
-          onJumpToTime={handleJumpToTime}
-          onQuickNote={handleQuickNote}
-        />
+            <ChaptersSection
+              shiur={shiur}
+              completedChapters={state.completedChapters}
+              activeChapterId={activeChapterId}
+              onSelectChapter={setActiveChapterId}
+              onToggleComplete={handleToggleChapterComplete}
+              onJumpToTime={handleJumpToTime}
+              onQuickNote={handleQuickNote}
+            />
 
-        <SourcesSection sources={shiur.sources} onJumpToTime={handleJumpToTime} />
+            <SourcesSection sources={shiur.sources} onJumpToTime={handleJumpToTime} />
 
-        <TranscriptSection
-          shiur={shiur}
-          hasAudio={hasAudio}
-          bookmarks={state.bookmarks}
-          onToggleBookmark={handleToggleBookmark}
-          onQuickNote={handleQuickNote}
-          fontSize={fontSize}
-          onChangeFontSize={onChangeFontSize}
-          targetTime={targetTime}
-          onClearTargetTime={handleClearTargetTime}
-          isPlaying={isPlaying}
-          activeEntryId={activeEntryId}
-          autoScroll={autoScroll}
-          onPlayEntry={handlePlayEntry}
-          viewMode={transcriptViewMode}
-          onChangeViewMode={setTranscriptViewMode}
-          currentTime={currentTime}
-          isBuffering={isBuffering}
-          duration={duration}
-          playbackRate={playbackRate}
-          onTogglePlay={handleTogglePlay}
-          onSeek={handleSeek}
-          onSkip={handleSkip}
-          onCycleSpeed={handleCycleSpeed}
-          onPlaySeconds={seekAndPlay}
-          onTogglePause={() => {
-            pendingSeekShouldPlayRef.current = false;
-            audioRefEl?.pause();
-          }}
-          activeSlideIndex={activeSlideIndex}
-          onSelectSlideIndex={setActiveSlideIndex}
-          syncWithAudio={syncWithAudio}
-          onChangeSyncWithAudio={setSyncWithAudio}
-          slideLaunchRequest={slideLaunchRequest}
-          onClearSlideLaunchRequest={handleClearSlideLaunchRequest}
-        />
+            <TranscriptSection
+              shiur={shiur}
+              hasAudio={hasAudio}
+              bookmarks={state.bookmarks}
+              onToggleBookmark={handleToggleBookmark}
+              onQuickNote={handleQuickNote}
+              fontSize={fontSize}
+              onChangeFontSize={onChangeFontSize}
+              targetTime={targetTime}
+              onClearTargetTime={handleClearTargetTime}
+              isPlaying={isPlaying}
+              activeEntryId={activeEntryId}
+              autoScroll={autoScroll}
+              onPlayEntry={handlePlayEntry}
+              viewMode={transcriptViewMode}
+              onChangeViewMode={setTranscriptViewMode}
+              currentTime={currentTime}
+              isBuffering={isBuffering}
+              duration={duration}
+              playbackRate={playbackRate}
+              onTogglePlay={handleTogglePlay}
+              onSeek={handleSeek}
+              onSkip={handleSkip}
+              onCycleSpeed={handleCycleSpeed}
+              onPlaySeconds={seekAndPlay}
+              onTogglePause={() => {
+                pendingSeekShouldPlayRef.current = false;
+                audioRefEl?.pause();
+              }}
+              activeSlideIndex={activeSlideIndex}
+              onSelectSlideIndex={setActiveSlideIndex}
+              syncWithAudio={syncWithAudio}
+              onChangeSyncWithAudio={setSyncWithAudio}
+              slideLaunchRequest={slideLaunchRequest}
+              onClearSlideLaunchRequest={handleClearSlideLaunchRequest}
+            />
+          </>
+        )}
       </main>
 
       {/* Hidden HTML5 streaming audio element (mounted only when audio exists) */}
@@ -1412,7 +1501,8 @@ function ShiurStudyView({
         />
       )}
 
-      <footer className="border-t border-[#D9D2C4] bg-[#F2EFE8] py-10 dark:border-[#2A2E37] dark:bg-[#161920]">
+      {!isArticleView && (
+      <footer className="print:hidden border-t border-[#D9D2C4] bg-[#F2EFE8] py-10 dark:border-[#2A2E37] dark:bg-[#161920]">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-6 text-xs text-[#57534E] sm:flex-row sm:items-center lg:px-10 dark:text-[#A8A29E]">
           <div>
             <span className="font-editorial text-sm font-semibold text-[#1C1917] dark:text-[#F4F0E8]">
@@ -1443,6 +1533,7 @@ function ShiurStudyView({
           </div>
         </div>
       </footer>
+      )}
 
       <NotebookDrawer
         shiur={shiur}

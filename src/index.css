@@ -234,3 +234,44 @@ mark.shiur-mark {
 .flash-target {
   animation: rowFlash 1.8s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* Book-ready A4 PDF printing for edited Torah articles */
+@page {
+  size: A4 portrait;
+  margin: 18mm 17mm 20mm 17mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .article-heading {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .article-keep-together {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .article-section p {
+    orphans: 3;
+    widows: 3;
+  }
+
+  .article-print-header {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+}

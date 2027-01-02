@@ -12,13 +12,15 @@ interface HeaderProps {
   onOpenSlides: () => void;
   onOpenSlidesFullscreen: () => void;
   onOpenSlidesOverview: () => void;
+  isArticleView?: boolean;
+  onNavigateAnchor?: (anchor: string) => void;
 }
 
 const NAV_LINKS = [
-  { href: '#chapters', label: 'מהלך השיעור' },
-  { href: '#polarities', label: 'יסודות השיעור' },
-  { href: '#sources', label: 'מראה מקומות' },
-  { href: '#transcript', label: 'התמליל המלא' },
+  { href: '#chapters', anchor: 'chapters', label: 'מהלך השיעור' },
+  { href: '#polarities', anchor: 'polarities', label: 'יסודות השיעור' },
+  { href: '#sources', anchor: 'sources', label: 'מראה מקומות' },
+  { href: '#transcript', anchor: 'transcript', label: 'התמליל המלא' },
 ];
 
 export function Header({
@@ -30,11 +32,20 @@ export function Header({
   onOpenSlides,
   onOpenSlidesFullscreen,
   onOpenSlidesOverview,
+  isArticleView = false,
+  onNavigateAnchor,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, anchor: string) => {
+    if (isArticleView && onNavigateAnchor) {
+      e.preventDefault();
+      onNavigateAnchor(anchor);
+    }
+  };
+
   return (
-    <header className="sticky top-0 z-40 border-b border-[#D9D2C4] bg-[#F8F6F1]/95 backdrop-blur-sm dark:border-[#2A2E37] dark:bg-[#111317]/95">
+    <header className="print:hidden sticky top-0 z-40 border-b border-[#D9D2C4] bg-[#F8F6F1]/95 backdrop-blur-sm dark:border-[#2A2E37] dark:bg-[#111317]/95">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-5 sm:px-6 lg:gap-4 xl:gap-7 xl:px-10">
         {/* Zone 1: Clickable Rav portrait logo + שיעור"ם wordmark (opens Archive) */}
         <button
@@ -59,6 +70,7 @@ export function Header({
             <a
               key={link.href}
               href={link.href}
+              onClick={(e) => handleNavClick(e, link.anchor)}
               className="whitespace-nowrap shrink-0 border-b border-transparent py-1 transition-colors hover:border-[var(--accent-fill)] hover:text-[#1C1917] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-fill)] dark:hover:text-[#F4F0E8]"
             >
               {link.label}
@@ -178,7 +190,10 @@ export function Header({
               <a
                 key={link.href}
                 href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={(e) => {
+                  handleNavClick(e, link.anchor);
+                  setMobileMenuOpen(false);
+                }}
                 className="flex min-h-[44px] items-center border-b border-[#E9E4D9] text-sm font-medium text-[#1C1917] last:border-b-0 dark:border-[#20242C] dark:text-[#F4F0E8]"
               >
                 {link.label}
