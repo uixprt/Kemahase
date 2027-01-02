@@ -19,8 +19,10 @@ export interface ArticleSection {
 
 export interface ShiurArticle {
   shiurId: string;
+  code?: string;
   title: string;
   subtitle: string;
   speaker: string;
+  occasion?: string;
   sections: ArticleSection[];
 }
